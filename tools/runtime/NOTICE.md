@@ -8,6 +8,10 @@ also be retrieved from https://snapshot.debian.org/package/ by source and versio
 
 * Wine 10.0, Wine project contributors, LGPL 2.1 or later.
   https://gitlab.winehq.org/wine/wine/-/tree/wine-10.0
+  The Unix NT loader was modified by Shio for Android app-private files.
+  Wine uses its built-in portable read path when loading PE image sections.
+  The patch and license accompany the APK. For the corresponding source and rebuild,
+  see https://dl.winehq.org/wine/source/10.0/wine-10.0.tar.xz and tools/runtime/loader.sh.
   WoW64 build https://github.com/Kron4ek/Wine-Builds/releases/tag/10.0
 * Box64 0.3.4+dfsg-1, ptitSeb and contributors, MIT.
   https://sources.debian.org/src/box64/0.3.4%2Bdfsg-1/

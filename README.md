@@ -74,10 +74,11 @@ The demo expects exit status 55. The launcher sets per-ID WINEPREFIX and XDG_CAC
 
 ## Build and verification
 
-Use JDK 17, Android SDK Platform 35, Build Tools 35.0.0 and Python 3.11 or newer. Configure ANDROID_HOME or local.properties. The GitHub Actions workflow builds a self-contained APK. For a local build, prepare the runtime on a clean Linux ARM64 host with Docker, dpkg-deb and curl, then copy app/build/standalone to the Android build machine. The x86-64 Linux build produces a test-only x86-64 Android payload without Box64.
+Use JDK 17, Android SDK Platform 35, Build Tools 35.0.0 and Python 3.11 or newer. Configure ANDROID_HOME or local.properties. The GitHub Actions workflow builds a self-contained APK. For a local build, compile the Wine loader on Ubuntu 24.04 x86-64 with gcc, bison, flex and make. Copy app/build/loader to the same checkout on a Linux ARM64 host with Docker, dpkg-deb and curl. Run build.sh there, then copy app/build/standalone to the Android build machine. The x86-64 Linux build produces a test-only x86-64 Android payload without Box64.
 
 ```sh
-bash tools/runtime/build.sh
+bash tools/runtime/loader.sh  # x86-64 Linux
+bash tools/runtime/build.sh   # ARM64 Linux
 python3 tools/sample.py
 python3 tools/test_bridge.py
 ./gradlew testDebugUnitTest lintDebug assembleDebug

@@ -2,8 +2,8 @@
 # Build Wine's x86-64 Unix NT loader for Android app-private storage.
 set -euo pipefail
 root=$PWD
-assets=$root/app/build/standalone/assets/runtime
-archive=$assets/system.zip
+assets=$root/app/build/loader
+mkdir -p "$assets"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
@@ -13,23 +13,10 @@ tar -xf wine.tar.xz
 patch -d wine-10.0 -p1 < "$root/tools/runtime/wine-android.patch"
 mkdir obj
 cd obj
-../wine-10.0/configure --enable-win64 --without-mingw --disable-tests --without-x --without-freetype > configure.log || { tail -40 configure.log; exit 1; }
+../wine-10.0/configure --enable-win64 --without-unwind --without-mingw --disable-tests --without-x --without-freetype > configure.log || { tail -40 configure.log; exit 1; }
 make -s -j4 dlls/ntdll/ntdll.so
 cd ..
-dest=opt/wine-10.0-amd64-wow64/lib/wine/x86_64-unix/ntdll.so
-install -D -m 755 -s obj/dlls/ntdll/ntdll.so "$dest"
-zip -q "$archive" "$dest"
-python3 - "$assets" "$dest" <<'PY'
-import hashlib, pathlib, sys, zipfile
-base = pathlib.Path(sys.argv[1])
-archive = base / 'system.zip'
-with zipfile.ZipFile(archive) as z:
-    assert z.read(sys.argv[2]) == pathlib.Path(sys.argv[2]).read_bytes()
-    total = sum(i.file_size for i in z.infolist() if not i.filename.startswith('@'))
-with archive.open('rb') as src:
-    digest = hashlib.file_digest(src, 'sha256').hexdigest()
-meta = base / 'system.txt'
-meta.write_text(f'{meta.read_text().splitlines()[0]}\n{total}\n{digest}\n')
-PY
+install -m 755 -s obj/dlls/ntdll/ntdll.so "$assets/ntdll.so"
 cp wine-10.0/COPYING.LIB "$assets/wine-license.txt"
 cp "$root/tools/runtime/wine-android.patch" "$assets/"
+cp wine.tar.xz "$root/app/build/wine-10.0.tar.xz"

@@ -7,12 +7,34 @@ on:
 permissions:
   contents: read
 jobs:
+  loader:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/runtime/loader.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wine-android-loader
+          path: app/build/loader/
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wine-source-and-patch
+          path: |
+            app/build/wine-10.0.tar.xz
+            tools/runtime/
+          compression-level: 0
   arm:
-    if: github.ref != 'refs/heads/standalone-v05'
+    needs: loader
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wine-android-loader
+          path: app/build/loader/
       - run: bash tools/runtime/build.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -49,7 +71,6 @@ jobs:
         with:
           name: runtime-arm64
           path: app/build/standalone/
-      - run: bash tools/runtime/loader.sh
       - name: Build and inspect offline APK
         run: |
           ./gradlew assembleDebug
@@ -68,6 +89,7 @@ jobs:
           archive: false
           if-no-files-found: error
   android-smoke:
+    needs: loader
     runs-on: ubuntu-latest
     timeout-minutes: 22
     steps:
@@ -80,20 +102,11 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platforms;android-35 build-tools;35.0.0 platform-tools"
-      - uses: actions/cache/restore@v4
-        id: guest
+      - uses: actions/download-artifact@v4
         with:
-          restore-keys: shio-amd64-cbc016cd37a2f085bec13856984df6185d495864af28356222baaa7f6e2b2b8c
-          path: app/build/standalone/
-          key: shio-amd64-${{ hashFiles('tools/runtime/**') }}
-      - if: steps.guest.outputs.cache-matched-key == ''
-        run: bash tools/runtime/build.sh
-      - if: steps.guest.outputs.cache-matched-key == ''
-        uses: actions/cache/save@v4
-        with:
-          path: app/build/standalone/
-          key: shio-amd64-${{ hashFiles('tools/runtime/**') }}
-      - run: bash tools/runtime/loader.sh
+          name: wine-android-loader
+          path: app/build/loader/
+      - run: bash tools/runtime/build.sh
       - run: ./gradlew -Psmoke assembleDebug
       - name: Enable hardware acceleration for this runner
         run: |
