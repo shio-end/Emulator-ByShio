@@ -23,11 +23,12 @@ jobs:
       - name: Check sample reproducibility
         run: |
           python3 tools/sample.py
-          git diff --exit-code -- app/src/main/assets/sum.pe
+          git diff --exit-code -- app/src/main/assets/
+          python3 tools/test_bridge.py
       - name: Test and build
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Shio-debug
+          name: Shio-v0.2-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

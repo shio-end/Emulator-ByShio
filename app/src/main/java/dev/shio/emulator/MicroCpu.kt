@@ -43,6 +43,24 @@ object MicroCpu {
                         zero = value == 0
                         if (op != 0x3d) assign(0, value)
                     }
+                    0x0f -> {
+                        if (byte() != 0xaf) return result(Stop.UNSUPPORTED)
+                        val mod = byte()
+                        if (mod < 0xc0) return result(Stop.UNSUPPORTED)
+                        val dest = (mod shr 3) and 7
+                        val src = mod and 7
+                        if (!known[dest] || !known[src]) return result(Stop.UNINITIALIZED)
+                        assign(dest, regs[dest] * regs[src])
+                        zero = null // IMUL leaves ZF undefined
+                    }
+                    0xff -> {
+                        val mod = byte()
+                        if (mod !in 0xc0..0xcf) return result(Stop.UNSUPPORTED)
+                        val dest = mod and 7
+                        if (!known[dest]) return result(Stop.UNINITIALIZED)
+                        assign(dest, regs[dest] + if (mod < 0xc8) 1 else -1)
+                        zero = regs[dest] == 0
+                    }
                     0x01, 0x29, 0x31, 0x89, 0x83 -> {
                         val mod = byte()
                         if (mod < 0xc0) return result(Stop.UNSUPPORTED)

@@ -38,6 +38,11 @@ class MainActivityTest {
                 Thread.sleep(10)
             }
             assertNotNull(root.findText(expected))
+            assertNotNull(root.findText(activity.getString(R.string.done, 720, 21)))
+            root.findText(activity.getString(R.string.export))!!.performClick()
+            val export = shadowOf(activity).nextStartedActivityForResult.intent
+            assertEquals(Intent.ACTION_CREATE_DOCUMENT, export.action)
+            assertEquals("application/zip", export.type)
             root.findText("เลือกไฟล์ .exe")!!.performClick()
             val request = shadowOf(activity).nextStartedActivityForResult.intent
             assertEquals(Intent.ACTION_OPEN_DOCUMENT, request.action)

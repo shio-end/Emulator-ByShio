@@ -1,9 +1,9 @@
 package dev.shio.emulator
 
 import android.app.Activity
-import android.app.ActivityManager
+import android.app.AlertDialog
+import java.io.File
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -24,15 +24,19 @@ class MainActivity : Activity() {
     private lateinit var report: LinearLayout
     private lateinit var pick: Button
     private lateinit var demo: Button
-    private val history by lazy { getSharedPreferences("analysis", MODE_PRIVATE) }
-    private val device by lazy {
-        val mem = ActivityManager.MemoryInfo()
-        getSystemService(ActivityManager::class.java).getMemoryInfo(mem)
-        val vk = packageManager.systemAvailableFeatures.orEmpty().firstOrNull {
-            it.name == PackageManager.FEATURE_VULKAN_HARDWARE_VERSION
-        }?.version ?: 0
-        Device("arm64-v8a" in Build.SUPPORTED_ABIS, mem.totalMem / 1048576, vk)
-    }
+    private val library by lazy { File(noBackupFilesDir, "programs") }
+    private lateinit var device: Device
+    private lateinit var health: Health
+    private lateinit var hardware: LinearLayout
+    private lateinit var autoLine: TextView
+    private lateinit var available: TextView
+    private lateinit var heat: TextView
+    private lateinit var battery: TextView
+    private lateinit var warning: TextView
+    private var current: Workspace? = null
+    private var exporting: Pair<Workspace, Mode>? = null
+    private var example = false
+
     private val dim = "#BBC0D6"
     private val mint = "#83E6D0"
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
@@ -63,9 +67,9 @@ class MainActivity : Activity() {
             if (bold) it.setTypeface(Typeface.DEFAULT, Typeface.BOLD)
             place(it, top, if (weight > 0) 0 else WRAP_CONTENT, weight = weight)
         }
-    private fun LinearLayout.row(key: String, value: String) = group(10, true).apply {
+    private fun LinearLayout.row(key: String, value: String) = group(10, true).run {
         label(key, color = dim, weight = 1f)
-        label(value, weight = 1f).gravity = Gravity.END
+        label(value, weight = 1f).apply { gravity = Gravity.END }
     }
     private fun LinearLayout.action(title: Int, primary: Boolean = false, clicked: () -> Unit) =
         Button(this@MainActivity).also {
@@ -82,6 +86,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        device = DeviceProbe.device(this)
+        health = DeviceProbe.health(this)
+        @Suppress("DEPRECATION", "UNCHECKED_CAST")
+        val retained = lastNonConfigurationInstance as? Triple<Workspace?, Boolean, Pair<Workspace, Mode>?>
+        current = retained?.first
+        example = retained?.second ?: false
+        exporting = retained?.third
         val page = ScrollView(this)
         page.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= 35) {
@@ -103,7 +114,7 @@ class MainActivity : Activity() {
                 place(ImageView(this@MainActivity).apply { setImageResource(R.drawable.mark) },
                     width = dp(36), height = dp(36))
                 label("  Shio", 25, bold = true, weight = 1f)
-                label("0.1   ALPHA", 12, mint, bold = true)
+                label("0.2   ALPHA", 12, mint, bold = true)
             }
             group(20, color = "#232039").apply {
                 group(horizontal = true).apply {
@@ -111,6 +122,7 @@ class MainActivity : Activity() {
                     place(ImageView(this@MainActivity).apply { setImageResource(R.drawable.chip) },
                         width = dp(92), height = dp(77))
                 }
+                autoLine = label("", 15, mint, 4, true)
                 label(getString(R.string.detail), 15, "#D3CFE9", 6)
                 pick = action(R.string.pick, true) {
                     val request = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -124,38 +136,154 @@ class MainActivity : Activity() {
             }
             report = group()
             report.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            history.getString("name", null)?.let { name ->
-                report.group(14, color = "#1A1D2B").apply {
-                    label(getString(R.string.recent), 13, mint)
-                    label(name, 17, top = 4, bold = true)
-                    label(history.getString("plan", "")!!, 14, dim, 6)
-                    action(R.string.clear) { clearHistory() }
+            // Keep the last 0.1 analysis visible and removable on upgrade.
+            val legacy = getSharedPreferences("analysis", MODE_PRIVATE)
+            legacy.getString("name", null)?.let { name ->
+                val previous = group(14, color = "#1A1D2B")
+                previous.label(getString(R.string.recent) + " · 0.1", 13, mint)
+                previous.label(name, 16, top = 4)
+                previous.action(R.string.clear) {
+                    legacy.edit().clear().apply()
+                    previous.visibility = View.GONE
                 }
             }
-            group(14, color = "#1A1D2B").apply {
-                label(getString(R.string.device), 18, bold = true)
-                row("Android " + Build.VERSION.RELEASE, Build.MODEL)
-                row(getString(R.string.cpu), Build.SUPPORTED_ABIS.firstOrNull() ?: getString(R.string.none))
-                row(getString(R.string.ram), "%.1f GiB".format(device.ramMiB / 1024.0))
-                val vk = device.vulkan
-                row("Vulkan", if (vk == 0) getString(R.string.none)
-                    else "${vk ushr 22}.${(vk ushr 12) and 1023}")
-            }
+            hardware = group(14, color = "#1A1D2B")
+            drawDevice()
+            action(R.string.manage) { manage() }
             label(getString(R.string.privacy), 13, dim, 18).apply {
                 (layoutParams as LinearLayout.LayoutParams).gravity = Gravity.CENTER_HORIZONTAL
             }
         }
+        current?.let { show(it) }
+        worker.execute {
+            val renderer = DeviceProbe.renderer()
+            val detected = DeviceProbe.device(this, renderer)
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing && device != detected) {
+                    device = detected
+                    drawDevice()
+                    current?.let { show(it) }
+                }
+            }
+        }
     }
 
-    private fun clearHistory() {
-        history.edit().clear().apply()
-        report.removeAllViews()
+    override fun onRetainNonConfigurationInstance() = Triple(current, example, exporting)
+
+    private fun drawDevice() = with(hardware) {
+        removeAllViews()
+        label(getString(R.string.device), 18, bold = true)
+        val family = device.family
+        row("Android " + Build.VERSION.RELEASE, family.title.ifEmpty { Build.MODEL })
+        row(getString(R.string.cpu), Build.SUPPORTED_ABIS.firstOrNull() ?: getString(R.string.none))
+        row("SoC", listOf(family.chip, device.soc).filter(String::isNotBlank).distinct()
+            .joinToString(" · ").ifEmpty { getString(R.string.none) })
+        row("GPU", device.gpu.ifEmpty { getString(R.string.none) })
+        if (family != Family.OTHER && device.renderer.isEmpty())
+            label(getString(R.string.fallback), 12, dim, 2)
+        val vk = device.vulkan
+        row("Vulkan", if (vk == 0) getString(R.string.none)
+            else "${vk ushr 22}.${(vk ushr 12) and 1023}")
+        if (vk != 0) row(getString(R.string.driver),
+            getString(if (device.turnipCandidate) R.string.candidate else R.string.systemvk))
+        row(getString(R.string.ram), "%.1f GiB".format(device.ramMiB / 1024.0))
+        available = row(getString(R.string.available), "")
+        heat = row(getString(R.string.heat), "")
+        battery = row(getString(R.string.battery), "")
+        warning = label(getString(R.string.pressure), 13, "#FFCB9C", 10)
+        refresh()
+    }
+
+    private fun refresh() {
+        val old = health
+        health = DeviceProbe.health(this)
+        val mode = device.auto(health)
+        autoLine.text = getString(R.string.summary, mode.title(), mode.resolution, mode.fps)
+        available.text = getString(R.string.gib, health.availableMiB / 1024.0)
+        heat.text = getString(R.string.thermal_names).split('|').getOrNull(health.thermal ?: -1)
+            ?: getString(R.string.none)
+        battery.text = health.batteryC?.let { "%.1f °C".format(it) } ?: getString(R.string.none)
+        warning.visibility = if (health.pressure) View.VISIBLE else View.GONE
+        if (old.pressure != health.pressure) current?.let { show(it) }
+    }
+
+    private val monitor = object : Runnable {
+        override fun run() {
+            refresh()
+            hardware.postDelayed(this, 5000)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        hardware.post(monitor)
+    }
+
+    override fun onStop() {
+        hardware.removeCallbacks(monitor)
+        super.onStop()
+    }
+
+    private fun manage() {
+        worker.execute {
+            val folders = Workspace.list(library)
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                if (folders.isEmpty()) return@runOnUiThread toast(R.string.empty)
+                AlertDialog.Builder(this).setTitle(R.string.library)
+                    .setItems(folders.map { it.second }.toTypedArray()) { _, index ->
+                        val dir = folders[index].first
+                        AlertDialog.Builder(this).setMessage(R.string.remove)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.delete) { _, _ ->
+                                worker.execute {
+                                    val ok = dir.deleteRecursively()
+                                    runOnUiThread {
+                                        if (!ok) toast(R.string.storage)
+                                        else if (current?.dir == dir) {
+                                            report.removeAllViews()
+                                            current = null
+                                        }
+                                    }
+                                }
+                            }.show()
+                    }.show()
+            }
+        }
+    }
+
+    private fun toast(id: Int) = Toast.makeText(this, id, Toast.LENGTH_SHORT).show()
+
+    private fun export(ws: Workspace) {
+        exporting = ws to ws.mode(device, health)
+        val request = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            putExtra(Intent.EXTRA_TITLE, "Shio-${ws.badge}.zip")
+        }
+        try { startActivityForResult(request, 2) }
+        catch (_: android.content.ActivityNotFoundException) { toast(R.string.storage) }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 1 && resultCode == RESULT_OK)
-            data?.data?.takeIf { it.scheme == "content" }?.let { analyze(it) }
+        val uri = data?.data?.takeIf { it.scheme == "content" && resultCode == RESULT_OK }
+        if (requestCode == 1 && uri != null) analyze(uri)
+        if (requestCode == 2) {
+            val (ws, mode) = exporting ?: return
+            exporting = null
+            if (uri == null) return
+            worker.execute {
+                val success = runCatching {
+                    val script = assets.open("run.sh").use { it.readBytes() }
+                    val sample = assets.open("sum.pe").use { it.readBytes() }
+                    requireNotNull(contentResolver.openOutputStream(uri, "wt")).use {
+                        ws.export(it, mode, script, sample)
+                    }
+                }.isSuccess
+                runOnUiThread { toast(if (success) R.string.saved else R.string.storage) }
+            }
+        }
     }
 
     private fun errorMessage() {
@@ -164,6 +292,9 @@ class MainActivity : Activity() {
     }
 
     private fun analyze(uri: Uri?) {
+        current = null
+        example = uri == null
+        val snapshot = health
         pick.isEnabled = false
         demo.isEnabled = false
         report.removeAllViews()
@@ -187,21 +318,47 @@ class MainActivity : Activity() {
                     }
                     if (n == buffer.size) buffer else buffer.copyOf(n)
                 }
-                name to PeImage.inspect(bytes)
+                check(!Thread.currentThread().isInterrupted)
+                Workspace.prepare(library, uri?.toString() ?: "sample:sum", name, bytes, device, snapshot)
             }
             runOnUiThread {
                 if (!isDestroyed && !isFinishing) {
                     pick.isEnabled = true
                     demo.isEnabled = true
                     report.removeAllViews()
-                    result.fold({ show(it.first, it.second, uri == null) }, { errorMessage() })
+                    result.fold({ show(it) }, { errorMessage() })
                 }
             }
         }
     }
 
-    private fun show(name: String, image: PeImage, example: Boolean) {
-        val plan = Profile.suggest(device, image)
+    private fun Mode.title() = name.lowercase().replaceFirstChar { it.uppercase() }
+
+    private fun choose(ws: Workspace) {
+        val choices = listOf(null) + Mode.entries
+        AlertDialog.Builder(this).setTitle(R.string.advanced).setSingleChoiceItems(
+            choices.map { it?.title() ?: "Auto" }.toTypedArray(),
+            choices.indexOf(ws.override)
+        ) { dialog, index ->
+            dialog.dismiss()
+            val snapshot = health
+            worker.execute {
+                val saved = runCatching { ws.save(device, snapshot, choices[index]) }.isSuccess
+                runOnUiThread {
+                    if (!saved) toast(R.string.storage)
+                    else if (!isDestroyed && current === ws) show(ws)
+                }
+            }
+        }.show()
+    }
+
+    private fun show(ws: Workspace) {
+        current = ws
+        report.removeAllViews()
+        val image = ws.image
+        val name = ws.name
+        val mode = ws.mode(device, health)
+        val plan = Profile.suggest(device, image, mode)
         val card = report.group(14, color = "#1A1D2B")
         with(card) {
             label(getString(R.string.result), 13, mint)
@@ -219,21 +376,29 @@ class MainActivity : Activity() {
                 if (example) test() else action(R.string.experiment) { test() }
                 label(getString(R.string.limited), 13, dim, 6)
             }
-            if (!example) {
-                if (plan.runtime != null) {
-                    label(getString(R.string.profile), 15, top = 18, bold = true)
-                    row(getString(R.string.runtime), plan.runtime)
-                    row(getString(R.string.target), "${plan.suggestedFps} FPS")
-                    plan.graphics?.let {
-                        row(getString(R.string.graphics), it)
-                        if (device.vulkan == 0) label(getString(R.string.need), 14, "#FFB6AA", 6)
-                    }
-                }
-                label(getString(if (plan.runtime == null) R.string.wrong_host else R.string.pending),
-                    14, dim, 12)
-                val summary = listOfNotNull(image.machine.label, plan.runtime, plan.graphics)
-                history.edit().putString("name", name).putString("plan", summary.joinToString(" · ")).apply()
-                action(R.string.clear) { clearHistory() }
+            if (example) {
+                label(getString(R.string.factorial), top = 10)
+                val code = assets.open("factorial.pe").use { PeImage.inspect(it.readBytes()).sampleCode!! }
+                val result = MicroCpu.run(code)
+                label(getString(R.string.done, result.eax, result.steps), 17, mint, 6, true)
+            }
+            label(getString(R.string.profile), 15, top = 18, bold = true)
+            row(getString(R.string.workspace), ws.badge)
+            row(ws.override?.title() ?: "Auto", mode.title())
+            row(getString(R.string.resolution), mode.resolution)
+            row(getString(R.string.target), "${plan.suggestedFps} FPS")
+            plan.runtime?.let { row(getString(R.string.runtime), it) }
+            plan.graphics?.let {
+                row(getString(R.string.graphics), it)
+                if (device.vulkan == 0 && it != "WineD3D")
+                    label(getString(R.string.need), 14, "#FFB6AA", 6)
+            }
+            label(getString(if (plan.runtime == null) R.string.wrong_host else R.string.pending),
+                14, dim, 12)
+            action(R.string.advanced) { choose(ws) }
+            if (image.machine != Machine.ARM64) {
+                action(R.string.export) { export(ws) }
+                label(getString(R.string.explain), 13, dim, 8)
             }
         }
     }

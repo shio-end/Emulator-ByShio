@@ -76,24 +76,3 @@ data class PeImage(
         fun offset(address: Int) = raw + (address - rva)
     }
 }
-
-data class Device(val arm64: Boolean, val ramMiB: Long, val vulkan: Int)
-
-data class Profile(val runtime: String?, val graphics: String?, val suggestedFps: Int) {
-    companion object {
-        fun suggest(device: Device, image: PeImage): Profile {
-            val runtime = if (!device.arm64) null else when (image.machine) {
-                Machine.X64 -> "Box64 + Wine"
-                Machine.X86 -> "Box64 + Wine WoW64"
-                Machine.ARM64 -> "Wine ARM64"
-            }
-            val gfx = when {
-                "d3d12.dll" in image.libraries -> "VKD3D-Proton"
-                image.libraries.any { it in setOf("d3d9.dll", "d3d10.dll", "d3d11.dll") } -> "DXVK"
-                else -> null
-            }
-            val fps = if (device.ramMiB < 5600 || device.vulkan < 0x401000) 30 else 60
-            return Profile(runtime, gfx, fps)
-        }
-    }
-}

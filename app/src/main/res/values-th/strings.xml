@@ -1,6 +1,5 @@
 <resources>
     <string name="title">ไฟล์ Windows</string>
-    <string name="detail">ตรวจสอบว่าไฟล์ EXE ต้องใช้ระบบใด รุ่นนี้ยังเปิดโปรแกรมและเกม Windows ทั่วไปไม่ได้</string>
     <string name="pick">เลือกไฟล์ .exe</string>
     <string name="demo">ลองทดสอบ CPU</string>
     <string name="device">อุปกรณ์ของคุณ</string>
@@ -8,12 +7,10 @@
     <string name="ram">หน่วยความจำระบบ</string>
     <string name="none">ไม่พบข้อมูล</string>
     <string name="result">ผลวิเคราะห์ไฟล์</string>
-    <string name="profile">ค่าที่แนะนำเท่านั้น</string>
     <string name="target">จำกัดเฟรมเรต</string>
     <string name="runtime">ระบบที่ต้องใช้</string>
     <string name="graphics">กราฟิก</string>
     <string name="need">ต้องใช้ Vulkan</string>
-    <string name="pending">ยังไม่ได้ติดตั้ง Wine และ Box64 รุ่นนี้ตรวจสอบไฟล์ได้เท่านั้น</string>
     <string name="wrong_host">ระบบที่วางแผนไว้ต้องใช้ Android รุ่น ARM64</string>
     <string name="bad">อ่านไฟล์ไม่ได้ กรุณาเลือกโปรแกรม Windows รูปแบบ PE ที่รองรับ ระบบตรวจเฉพาะ 4 MiB แรก</string>
     <string name="experiment">ทดลองอ่านคำสั่งแรก</string>
@@ -25,4 +22,31 @@
     <string name="privacy">ออฟไลน์  ·  ไฟล์อยู่ในเครื่องของคุณ</string>
     <string name="recent">ผลวิเคราะห์ล่าสุด</string>
     <string name="clear">ล้างประวัติ</string>
+    <string name="detail">เลือก EXE เพื่อเตรียมโปรไฟล์ รุ่นนี้รันได้เฉพาะตัวอย่างคำสั่ง CPU ยังเปิดเกม Windows ไม่ได้</string>
+    <string name="pending">ต้องใช้ Wine และ Box64 ภายนอก รุ่นนี้ยังเปิดโปรแกรม Windows บน Android ไม่ได้</string>
+    <string name="profile">ค่าที่แนะนำ</string>
+    <string name="available">RAM ว่าง</string>
+    <string name="battery">อุณหภูมิแบตเตอรี่</string>
+    <string name="heat">ภาวะความร้อน</string>
+    <string name="pressure">แนะนำ Eco ชั่วคราวเมื่อ RAM เหลือน้อยหรือระบบแจ้งว่าเครื่องร้อน</string>
+    <string name="resolution">ความละเอียด</string>
+    <string name="driver">ตัวเลือกไดรเวอร์</string>
+    <string name="candidate">Vulkan ของระบบ · ต้องทดสอบ Turnip เพิ่ม</string>
+    <string name="systemvk">Vulkan ของระบบ</string>
+    <string name="workspace">พื้นที่โปรแกรม</string>
+    <string name="manage">จัดการพื้นที่โปรแกรม</string>
+    <string name="empty">เลือกไฟล์ EXE เพื่อสร้างพื้นที่โดยอัตโนมัติ</string>
+    <string name="remove">ลบโปรไฟล์และโฟลเดอร์ส่วนตัวนี้หรือไม่ ไฟล์ EXE ต้นฉบับจะยังอยู่</string>
+    <string name="delete">ลบพื้นที่</string>
+    <string name="advanced">เปลี่ยนโปรไฟล์</string>
+    <string name="storage">บันทึกโปรไฟล์หรือส่งออกไม่ได้ โปรดตรวจสอบพื้นที่ว่าง</string>
+    <string name="export">ส่งออกชุดทดสอบ Linux ARM64</string>
+    <string name="explain">มีสคริปต์ ค่าที่ตั้งไว้ และ sum.exe สำหรับเครื่องที่ติดตั้ง Box64 กับ Wine แล้ว ไม่รวมไฟล์ EXE ของคุณ</string>
+    <string name="saved">ส่งออกชุดทดสอบแล้ว</string>
+    <string name="factorial">แฟกทอเรียลของ 6  ·  ค่าที่คาดไว้ 720</string>
+    <string name="fallback">อ้างอิงจากรุ่นเครื่อง</string>
+    <string name="library">เลือกพื้นที่ที่ต้องการลบ</string>
+    <string name="thermal_names">ปกติ|อุ่น|ร้อนปานกลาง|ร้อนมาก|วิกฤต|ฉุกเฉิน|ระบบกำลังปิดเครื่อง</string>
+    <string name="summary">Auto  ·  %1$s  ·  %2$s  ·  %3$d FPS</string>
+    <string name="gib">%1$.1f GiB</string>
 </resources>

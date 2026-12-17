@@ -1,6 +1,5 @@
 <resources>
     <string name="title">Windows files</string>
-    <string name="detail">Check an EXE and see which runtime it needs. Windows apps and games cannot run in this build.</string>
     <string name="pick">Choose .exe file</string>
     <string name="demo">Try the CPU demo</string>
     <string name="device">This device</string>
@@ -8,12 +7,10 @@
     <string name="ram">System RAM</string>
     <string name="none">Unavailable</string>
     <string name="result">File analysis</string>
-    <string name="profile">Suggested settings only</string>
     <string name="target">FPS limit</string>
     <string name="runtime">Runtime</string>
     <string name="graphics">Graphics</string>
     <string name="need">Requires Vulkan</string>
-    <string name="pending">Wine and Box64 are not installed. This file was inspected only.</string>
     <string name="wrong_host">The planned runtime needs an ARM64 Android device.</string>
     <string name="bad">Cannot read this file. Choose a supported Windows PE executable. Only the first 4 MiB are checked.</string>
     <string name="experiment">Test entry point</string>
@@ -25,4 +22,31 @@
     <string name="privacy">Offline  ·  Files stay on this device</string>
     <string name="recent">Last analysis</string>
     <string name="clear">Clear history</string>
+    <string name="detail">Choose an EXE to prepare a profile. This build runs small CPU demos only.</string>
+    <string name="pending">Wine and Box64 are external. The APK cannot start Windows applications.</string>
+    <string name="profile">Recommended settings</string>
+    <string name="available">RAM available</string>
+    <string name="battery">Battery temperature</string>
+    <string name="heat">Thermal status</string>
+    <string name="pressure">Eco is recommended while memory is low or the system reports elevated heat.</string>
+    <string name="resolution">Resolution</string>
+    <string name="driver">Driver options</string>
+    <string name="candidate">System Vulkan · test Turnip separately</string>
+    <string name="systemvk">System Vulkan</string>
+    <string name="workspace">Program folder</string>
+    <string name="manage">Manage program folders</string>
+    <string name="empty">Select an EXE to create a folder automatically.</string>
+    <string name="remove">Delete saved profile and private folder? The original EXE is unaffected.</string>
+    <string name="delete">Delete folder</string>
+    <string name="advanced">Change profile</string>
+    <string name="storage">Unable to save the profile or export. Check free storage.</string>
+    <string name="export">Export Linux ARM64 kit</string>
+    <string name="explain">Includes a launcher, settings and sum.exe for an external Box64 and Wine installation. Your EXE stays here.</string>
+    <string name="saved">Kit exported</string>
+    <string name="factorial">6 factorial  ·  expected 720</string>
+    <string name="fallback">Estimated from model</string>
+    <string name="library">Select a folder to delete</string>
+    <string name="thermal_names">Normal|Light|Moderate|Severe|Critical|Emergency|Shutdown</string>
+    <string name="summary">Auto  ·  %1$s  ·  %2$s  ·  %3$d FPS</string>
+    <string name="gib">%1$.1f GiB</string>
 </resources>

@@ -24,3 +24,9 @@ code = bytes.fromhex(
 put(392, "8sIIII12xI", b".text", len(code), 4096, 512, 512, 0x60000020)
 image[512:512+len(code)] = code
 (Path(__file__).resolve().parents[1] / "app/src/main/assets/sum.pe").write_bytes(image)
+
+# mov eax,1 / mov ecx,6 / imul eax,ecx / dec ecx / jnz -7 / ret
+factorial = bytes.fromhex("b8 01 00 00 00 b9 06 00 00 00 0f af c1 ff c9 75 f9 c3")
+put(400, "I", len(factorial))
+image[512:512+len(factorial)] = factorial
+(Path(__file__).resolve().parents[1] / "app/src/main/assets/factorial.pe").write_bytes(image)

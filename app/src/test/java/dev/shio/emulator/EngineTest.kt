@@ -59,7 +59,7 @@ class EngineTest {
         "D3D11.DLL".toByteArray().copyInto(bytes, 640)
         val pe = PeImage.inspect(bytes)
         val device = Device(true, 8192, 0x403000)
-        assertEquals(Profile("Box64 + Wine", "DXVK", 60), Profile.suggest(device, pe))
+        assertEquals(Profile("Box64 + Wine", "DXVK", 45), Profile.suggest(device, pe))
         val d12 = pe.copy(libraries = setOf("d3d12.dll"))
         assertEquals("VKD3D-Proton", Profile.suggest(device, d12).graphics)
         assertEquals(30, Profile.suggest(device.copy(ramMiB = 2048), pe).suggestedFps)
