@@ -1,6 +1,21 @@
-# Shio 0.3.0 alpha · Emulator-ByShio
+# Shio 0.4.0 alpha · Emulator-ByShio
 
-แอป Android 8.0 ขึ้นไปที่อ่านและตีความคำสั่งจากไฟล์ Windows x64 ที่ใช้ Win32 บางส่วน ทำงานออฟไลน์ มีเมนูไทยและอังกฤษ
+Shio สำหรับ Android 8 ขึ้นไป มีเมนูไทยและอังกฤษ Notes กับ Calc ใช้เอนจินใน APK ได้ออฟไลน์ รุ่น 0.4 เพิ่มทางเลือกให้เปิด Wine Notepad และทดลอง EXE x64 ผ่าน Termux บนเครื่อง ARM64 โดยแสดงหน้าต่างใน Shio
+
+## ตั้งค่า Wine + Box64 บน Android
+
+ฟีเจอร์นี้อยู่ระหว่างทดลอง ต้องใช้ Termux แยกต่างหาก ไม่มีไบนารี Wine หรือ Box64 ใน APK และไม่ต้อง root ควรสำรองข้อมูล ใช้ Wi-Fi และเตรียมพื้นที่ว่างหลาย GB การเปิดครั้งแรกอาจใช้เวลาหลายนาที
+
+1. ติดตั้ง [Termux จาก F-Droid](https://f-droid.org/packages/com.termux/) และเปิดให้ติดตั้งระบบพื้นฐานจนเสร็จ ใช้ Termux รุ่นปัจจุบันและ proot-distro 5 ขึ้นไป
+2. **ตรวจสอบสิทธิ์ก่อนเปิดใช้งาน** การอนุญาตนี้ทำให้ Shio เรียกคำสั่งในนาม Termux ได้ และแอปอื่นที่ได้รับสิทธิ์เดียวกันอาจทำได้เช่นกัน เลือกใช้เฉพาะบิลด์ที่ไว้ใจได้ หากยอมรับ ให้ตั้งค่า `allow-external-apps=true` ใน `~/.termux/termux.properties` แล้วเรียก `termux-reload-settings` ใน Termux
+3. ใน Shio เลือก **Wine + Box64** → **ติดตั้งระบบใน Termux** อ่านรายละเอียดแล้วให้สิทธิ์ Run commands in Termux หากไม่เห็นคำขอให้เปิดหน้าสิทธิ์ของ Shio และดูสิทธิ์เพิ่มเติม อย่าใช้ชื่อคอนเทนเนอร์ `shio` ร่วมกับข้อมูลเดิม
+4. รอข้อความติดตั้งสำเร็จ จากนั้นกด **เปิด Wine Notepad** แตะเพื่อคลิก กดค้างเพื่อคลิกขวา เลือก **แป้นพิมพ์** เพื่อส่งข้อความสั้น เริ่มจากภาษาอังกฤษก่อน ยังไม่รับรองภาษาไทยใน Wine
+5. เพื่อทดลองโปรแกรมอื่น ให้กลับไปหน้าแรก เลือก **เลือกไฟล์ .exe** → **เปิดผ่าน Wine + Box64** ใช้เฉพาะโปรแกรมที่เชื่อถือได้ในรูปแบบไฟล์เดี่ยว x64 ไม่เกิน 128 MiB ไม่มีการโอนไฟล์ข้างเคียง การปิดหน้าต่าง Shio อาจทำให้ข้อมูลที่ไม่ได้บันทึกสูญหาย
+6. เมื่อเลิกใช้ ถอนสิทธิ์ Run commands in Termux ของ Shio เปลี่ยนค่าเป็น `allow-external-apps=false` แล้วเรียก `termux-reload-settings` อีกครั้ง หากต้องการลบระบบใน Termux ให้สำรองข้อมูลก่อน การถอนแอป Shio ไม่ลบสภาพแวดล้อมนี้
+
+PRoot และ Wine prefix ไม่ใช่ระบบป้องกันไฟล์อันตราย โปรแกรมอาจเข้าถึงข้อมูลและเครือข่ายในสิทธิ์ของ Termux แม้เปิด `--isolated` การติดตั้งดึง Debian trixie, แพ็กเกจจาก Debian, [Box64 0.3.4](https://packages.debian.org/trixie/box64) และ [Kron4ek Wine 10.0 WoW64](https://github.com/Kron4ek/Wine-Builds/releases/tag/10.0) โดยตรวจ SHA-256 ของสองแพ็กเกจหลัง
+
+Wine แสดงผ่าน Xvfb 960×540 ส่งภาพ PNG ที่เปลี่ยนไปผ่านช่องทางในเครื่อง เหมาะสำหรับโปรแกรมหน้าต่างเบา ๆ ยังไม่มี GPU acceleration, DXVK, ระบบเสียงหรือการควบคุมสำหรับเกม โหมดนี้ไม่ใช้ค่า FPS และความละเอียดจากโปรไฟล์เกม
 
 ## เปิดโปรแกรมจากหน้าแรก
 
@@ -10,11 +25,11 @@
 
 สองโปรแกรมนี้เป็นไฟล์ PE ที่สร้างสำหรับโครงการนี้ บน Android ตัวแปลคำสั่งทำงานจากจุดเริ่มต้นของ EXE และส่งเหตุการณ์ปุ่มกลับไปยังโค้ดในไฟล์ หน้าต่างแสดงด้วย Android Views ตามโครงสร้าง DLGTEMPLATE ของโปรแกรม การอ่านและบันทึก TXT ใช้ตัวเลือกไฟล์ของ Android ผ่าน Shio
 
-**ยังไม่รองรับเกมหรือแอป Windows ทั่วไป** ไม่มี Wine, Box64, DirectX หรือ Windows Desktop ใน APK ไม่มีตัวติดตั้ง MSI และไม่ใช่ Microsoft Notepad หรือ Calculator
+**ยังไม่รองรับเกมหรือ MSI** ไม่มีการรับรองว่า EXE ทุกไฟล์จะเปิดได้ Notes และ Calc เป็นโปรแกรมของโครงการ ส่วน Wine Notepad เป็นโปรแกรมจาก Wine
 
 ## ทดลองบน Xiaomi และ POCO
 
-ดาวน์โหลด **Shio-v0.2-debug** จาก [GitHub Actions](https://github.com/shio-end/Emulator-ByShio/actions/workflows/android.yml) รอบที่ผ่านแล้ว ล็อกอิน GitHub ก่อนดาวน์โหลด แตก ZIP แล้วติดตั้ง `app-debug.apk` บนเครื่องทดสอบ หากลายเซ็น debug เปลี่ยน Android อาจขอให้ถอนรุ่นเดิมก่อน ซึ่งจะลบข้อมูลของรุ่นนั้น
+ดาวน์โหลด **Shio-v0.4-debug** จาก [GitHub Actions](https://github.com/shio-end/Emulator-ByShio/actions/workflows/android.yml) รอบที่ผ่านแล้ว ล็อกอิน GitHub ก่อนดาวน์โหลด แตก ZIP แล้วติดตั้ง `app-debug.apk` บนเครื่องทดสอบ หากลายเซ็น debug เปลี่ยน Android อาจขอให้ถอนรุ่นเดิมก่อน ซึ่งจะลบข้อมูลของรุ่นนั้น
 
 | เครื่อง | GPU ที่คาดตามรุ่น | Auto เมื่อมีทรัพยากรเพียงพอ |
 | --- | --- | --- |
@@ -31,8 +46,8 @@
 
 ## ขอบเขตและความเป็นส่วนตัว
 
-- ไม่มีสิทธิ์อินเทอร์เน็ต ใช้ตัวเลือกไฟล์ของ Android อ่านไม่เกิน 4 MiB แรก ตรวจหัวไฟล์ PE, สถาปัตยกรรม และ DLL ที่นำเข้าโดยตรง ไฟล์ที่แพ็กไว้ โหลด DLL ภายหลัง หรือมีตารางอยู่นอกช่วงอาจวิเคราะห์ได้ไม่ครบ ผลนี้ไม่รับรองความปลอดภัยหรือความเข้ากันได้
-- โฟลเดอร์ส่วนตัวแยกตาม SHA-256 ของ URI และข้อมูลที่อ่าน บันทึกชื่อไฟล์กับโปรไฟล์ สร้างโฟลเดอร์ prefix และ cache เปล่าสำหรับอนาคต ไม่มีการคัดลอก EXE ของผู้ใช้ ไม่มีการสร้าง Wine prefix จริงใน Android และโฟลเดอร์นี้ไม่ใช่ sandbox สำหรับรันไฟล์
+- Shio ใช้สิทธิ์ INTERNET เพื่อฟังบน 127.0.0.1 เท่านั้น และยืนยันตัวตนทั้งสองฝั่งด้วย HMAC และกุญแจครั้งเดียว การวิเคราะห์ผ่านตัวเลือกไฟล์ Android อ่านไม่เกิน 4 MiB แรก ตรวจหัวไฟล์ PE, สถาปัตยกรรม และ DLL ที่นำเข้าโดยตรง ไฟล์ที่แพ็กไว้ โหลด DLL ภายหลัง หรือมีตารางอยู่นอกช่วงอาจวิเคราะห์ได้ไม่ครบ ผลนี้ไม่รับรองความปลอดภัยหรือความเข้ากันได้
+- โฟลเดอร์ส่วนตัวแยกตาม SHA-256 ของ URI และข้อมูลที่อ่าน บันทึกชื่อไฟล์กับโปรไฟล์ สร้างโฟลเดอร์ prefix และ cache เปล่าสำหรับอนาคต เฉพาะเมื่อยืนยันเปิดด้วย Wine แอปจะคัดลอก EXE ทั้งไฟล์ไปยังแคชชั่วคราว ตรวจข้อมูลส่วนต้นอีกครั้งและส่งไปให้ Termux ที่ยืนยันตัวตนแล้ว โปรแกรมถูกเปลี่ยนชื่อเป็น selected.exe ในพื้นที่ชั่วคราว ส่วน Wine prefix จริงอยู่ใน Debian ที่ ~/.local/share/shio4 ตาม SHA-256 ของไฟล์ การลบโปรไฟล์ใน Shio ไม่ลบ prefix นั้น
 - การ์ดกราฟิกที่รองรับ Vulkan ยังต้องตรวจคุณสมบัติไดรเวอร์เพิ่มเติม Turnip เป็นเพียงตัวเลือกสำหรับทดสอบบน Adreno 735 ส่วน Mali ใช้ไดรเวอร์ระบบและเสนอ WineD3D สำหรับ Direct3D 9–11 แอปไม่ติดตั้งหรือเปลี่ยนไดรเวอร์
 - MicroCpu จำลองรีจิสเตอร์ 32 บิตแปดตัวและ ZF สำหรับคำสั่งบางรูปแบบ ได้แก่ MOV, XOR, ADD, SUB, CMP, IMUL, INC, DEC, short jumps, NOP และ RET อ่านได้ไม่เกิน 4 KiB จากจุดเริ่มต้นของไฟล์ x64 ที่ผ่านเงื่อนไข จำกัด 10,000 คำสั่ง ไม่มีหน่วยความจำจำลอง สแตก JIT หรือ Windows API การทดลองกับไฟล์ภายนอกต้องกดเริ่มเอง
 
@@ -70,4 +85,4 @@ python3 tools/test_bridge.py
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Tests cover synthetic device profiles, thermal and memory limits, folder isolation, ZIP contents, the Thai UI with Robolectric, and bounded PE interpretation. The ARM64 bridge test uses command doubles. The android-smoke job installs the APK and checks both apps via ADB on Android 11 x86-64. Physical Xiaomi and POCO validation and in-app Wine/Box64 integration remain outstanding.
+Tests cover synthetic device profiles, thermal and memory limits, folder isolation, ZIP contents, the Thai UI with Robolectric, and bounded PE interpretation. The ARM64 bridge test uses command doubles. The android-smoke job installs the APK and checks both apps via ADB on Android 11 x86-64. The Wine ARM64 workflow exercises the separate Linux backend. Neither job proves the complete Termux path on physical Xiaomi or POCO hardware.

@@ -114,7 +114,7 @@ class MainActivity : Activity() {
                 place(ImageView(this@MainActivity).apply { setImageResource(R.drawable.mark) },
                     width = dp(36), height = dp(36))
                 label("  Shio", 25, bold = true, weight = 1f)
-                label("0.3   ALPHA", 12, mint, bold = true)
+                label("0.4   ALPHA", 12, mint, bold = true)
             }
             group(20, color = "#232039").apply {
                 group(horizontal = true).apply {
@@ -126,6 +126,7 @@ class MainActivity : Activity() {
                 label(getString(R.string.detail), 15, "#D3CFE9", 6)
                 action(R.string.notes, true) { launch("Notes.exe") }
                 action(R.string.calc) { launch("Calc.exe") }
+                action(R.string.wine) { startActivity(Intent(this@MainActivity, WineActivity::class.java)) }
                 pick = action(R.string.pick) {
                     val request = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
@@ -371,6 +372,13 @@ class MainActivity : Activity() {
             label(getString(R.string.result), 13, mint)
             label(name, 19, top = 4, bold = true)
             label(image.machine.label + "   /   RVA 0x" + image.entryRva.toString(16), 13, dim, 4)
+            if (!example && image.machine == Machine.X64 && ws.source.startsWith("content://")) {
+                action(R.string.with_wine, true) {
+                    startActivity(Intent(this@MainActivity, WineActivity::class.java)
+                        .setData(Uri.parse(ws.source)).putExtra("profile", ws.id)
+                        .putExtra("name", ws.name))
+                }
+            }
             ws.windowsFile?.let { bytes ->
                 action(R.string.try_exe, true) { launch(ws.name, bytes) }
             }

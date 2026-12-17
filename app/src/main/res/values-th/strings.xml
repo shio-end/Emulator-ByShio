@@ -18,7 +18,6 @@
     <string name="sum">ผลบวก 1 ถึง 10  ·  ค่าที่คาดไว้ 55</string>
     <string name="stop">หยุดที่ไบต์ %1$d · %2$s</string>
     <string name="busy">กำลังตรวจสอบไฟล์…</string>
-    <string name="privacy">ออฟไลน์  ·  ไฟล์อยู่ในเครื่องของคุณ</string>
     <string name="recent">ผลวิเคราะห์ล่าสุด</string>
     <string name="clear">ล้างประวัติ</string>
     <string name="profile">ค่าที่แนะนำ</string>
@@ -47,8 +46,6 @@
     <string name="summary">Auto  ·  %1$s  ·  %2$s  ·  %3$d FPS</string>
     <string name="gib">%1$.1f GiB</string>
     <string name="title">โปรแกรม Windows</string>
-    <string name="detail">เปิดโปรแกรม x64 ที่ให้มาได้ออฟไลน์ ไฟล์อื่นต้องใช้คำสั่งและ API ที่รองรับ ยังเปิดเกมไม่ได้</string>
-    <string name="pending">โปรแกรมทั่วไปยังต้องใช้ Wine ภายนอก Shio รองรับหน้าต่าง Win32 บางรูปแบบเท่านั้น</string>
     <string name="notes">Notes.exe  ·  สมุดจด</string>
     <string name="calc">Calc.exe  ·  เครื่องคิดเลขจำนวนเต็ม</string>
     <string name="try_exe">เปิดด้วย Shio</string>
@@ -62,4 +59,29 @@
     <string name="finish_app">ออก</string>
     <string name="private_warning">ไฟล์ EXE ภายนอก · อย่ากรอกรหัสผ่านหรือข้อมูลส่วนตัว</string>
     <string name="complete">โปรแกรมจบการทำงานด้วยรหัส %1$d</string>
+    <string name="detail">Notes และ Calc ใช้งานออฟไลน์ได้ ลองเปิดโปรแกรม x64 อื่นผ่าน Wine กับ Termux ได้ ยังไม่รองรับเกม</string>
+    <string name="privacy">Shio  ·  แสดงผลผ่านการเชื่อมต่อในเครื่อง</string>
+    <string name="pending">โหมด Wine ต้องใช้ Termux บน ARM64 เอนจินในแอปรองรับหน้าต่าง Win32 บางรูปแบบ</string>
+    <string name="wine">Wine + Box64  ·  ตั้งค่าและเปิด Notepad</string>
+    <string name="with_wine">เปิดผ่าน Wine + Box64</string>
+    <string name="prepare">ติดตั้งระบบใน Termux</string>
+    <string name="notepad">เปิด Wine Notepad</string>
+    <string name="termux_info">รุ่นทดลองสำหรับ ARM64 เท่านั้น ติดตั้งแล้วเปิด Termux จาก F-Droid ใช้ proot-distro รุ่น 5 ขึ้นไป ตั้ง allow-external-apps=true ใน ~/.termux/termux.properties แล้วรัน termux-reload-settings</string>
+    <string name="termux_link">ดาวน์โหลด Termux จาก F-Droid</string>
+    <string name="open_settings">สิทธิ์ของแอป</string>
+    <string name="risk">สิทธิ์นี้อนุญาตให้ Shio เรียกคำสั่งในนาม Termux ให้สิทธิ์เฉพาะแอปที่เชื่อถือได้ โปรแกรม Windows อาจเข้าถึงข้อมูลและเครือข่ายของ Termux ใช้เฉพาะ EXE ที่เชื่อถือได้และถอนสิทธิ์เมื่อเลิกใช้</string>
+    <string name="install_cost">ดาวน์โหลด Debian, Box64 และ Wine 10 ในพื้นที่ shio ของ Termux ควรใช้ Wi-Fi และมีพื้นที่ว่างหลาย GB การถอน Shio จะไม่ลบพื้นที่นี้</string>
+    <string name="approve">ดำเนินการ</string>
+    <string name="termux_missing">เปิด Termux ก่อน แล้วอนุญาตให้เรียกคำสั่งใน Termux ที่หน้าสิทธิ์ของ Shio</string>
+    <string name="installing">กำลังติดตั้งใน Termux อาจใช้เวลาหลายนาที</string>
+    <string name="ready">ติดตั้งแล้ว ลองเปิด Wine Notepad ได้เลย</string>
+    <string name="install_error">Termux แจ้งข้อผิดพลาด (%1$d) โปรดตรวจสิทธิ์แอปภายนอก proot-distro พื้นที่ว่างและเครือข่าย</string>
+    <string name="connecting">กำลังเชื่อมต่อ Wine ในเครื่อง การเปิดครั้งแรกอาจใช้เวลาหลายนาที</string>
+    <string name="wine_error">เปิด Wine ไม่สำเร็จ ตรวจการตั้งค่า Termux แล้วลองใหม่ รองรับไฟล์เดี่ยว x64 ขนาดไม่เกิน 128 MiB เท่านั้น</string>
+    <string name="stop_wine">จบการทำงานหรือไม่ ข้อมูลที่ยังไม่บันทึกอาจสูญหาย</string>
+    <string name="input_text">ส่งข้อความ</string>
+    <string name="keyboard">แป้นพิมพ์</string>
+    <string name="finished">จบการทำงานของ Wine แล้ว</string>
+    <string name="send_file">ส่งไฟล์นี้ให้ Termux ในเครื่องแล้วเปิดใช้งานหรือไม่</string>
+    <string name="notice">960×540 · แตะเพื่อคลิก แตะสองครั้งเพื่อเปิด กดค้างเพื่อคลิกขวา ไฟล์ที่บันทึกใน Wine อยู่ใน Termux</string>
 </resources>

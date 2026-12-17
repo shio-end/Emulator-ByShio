@@ -1,7 +1,7 @@
 name: Android debug APK
 on:
   push:
-    branches: [main]
+    branches: [main, runtime-v04]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -29,7 +29,7 @@ jobs:
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Shio-v0.3-debug
+          name: Shio-v0.4-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
   android-smoke:
@@ -43,7 +43,7 @@ jobs:
           packages: "platform-tools"
       - uses: actions/download-artifact@v4
         with:
-          name: Shio-v0.3-debug
+          name: Shio-v0.4-debug
       - name: Enable hardware acceleration for this runner
         run: |
           if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then

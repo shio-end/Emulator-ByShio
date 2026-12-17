@@ -18,7 +18,6 @@
     <string name="sum">Sum of 1 through 10  ·  expected 55</string>
     <string name="stop">Stopped at byte %1$d · %2$s</string>
     <string name="busy">Checking file…</string>
-    <string name="privacy">Offline  ·  Files stay on this device</string>
     <string name="recent">Last analysis</string>
     <string name="clear">Clear history</string>
     <string name="profile">Recommended settings</string>
@@ -47,8 +46,6 @@
     <string name="summary">Auto  ·  %1$s  ·  %2$s  ·  %3$d FPS</string>
     <string name="gib">%1$.1f GiB</string>
     <string name="title">Windows apps</string>
-    <string name="detail">Run the included x64 apps offline. Other EXEs need compatible instructions and APIs. Games are not supported.</string>
-    <string name="pending">General applications need an external Wine runtime. Shio supports a small subset of Win32 dialogs.</string>
     <string name="notes">Notes.exe  ·  Text editor</string>
     <string name="calc">Calc.exe  ·  Integer calculator</string>
     <string name="try_exe">Run in Shio</string>
@@ -62,4 +59,29 @@
     <string name="finish_app">Exit</string>
     <string name="private_warning">External EXE · Do not enter passwords or personal details.</string>
     <string name="complete">Program exited with code %1$d</string>
+    <string name="detail">Notes and Calc run offline. Use Wine with Termux for other x64 applications. Games are not supported.</string>
+    <string name="privacy">Shio  ·  Local display connection</string>
+    <string name="pending">Wine mode requires Termux on ARM64. The built-in engine supports limited Win32 dialogs.</string>
+    <string name="wine">Wine + Box64  ·  Setup and Notepad</string>
+    <string name="with_wine">Open with Wine + Box64</string>
+    <string name="prepare">Install runtime in Termux</string>
+    <string name="notepad">Start Wine Notepad</string>
+    <string name="termux_info">Experimental · ARM64 only. Install and open Termux from F-Droid. Use current proot-distro (5 or later). Set allow-external-apps=true in ~/.termux/termux.properties and run termux-reload-settings.</string>
+    <string name="termux_link">Get Termux on F-Droid</string>
+    <string name="open_settings">App permissions</string>
+    <string name="risk">This grants Shio permission to run commands as Termux. Only grant this to trusted builds. Windows programs can access data and the network as Termux. Use trusted EXEs only. Revoke permission when finished.</string>
+    <string name="install_cost">Downloads Debian, Box64 and Wine 10 into a dedicated shio environment in Termux. Allow several GB of free space and Wi-Fi. Removing Shio will not remove that environment.</string>
+    <string name="approve">Continue</string>
+    <string name="termux_missing">Open Termux first and allow Run commands in Termux under Shio app permissions.</string>
+    <string name="installing">Installing in Termux… This may take several minutes.</string>
+    <string name="ready">Installation finished. Try Wine Notepad.</string>
+    <string name="install_error">Termux reported an error (%1$d). Check external app access, proot-distro, storage and network.</string>
+    <string name="connecting">Connecting to Wine on this device… The first launch can take several minutes.</string>
+    <string name="wine_error">Cannot start Wine. Check the Termux setup and retry. Only single-file x64 EXEs up to 128 MiB are supported.</string>
+    <string name="stop_wine">End the session? Unsaved work may be lost.</string>
+    <string name="input_text">Send text</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="finished">Wine session ended</string>
+    <string name="send_file">Send this file to the local Termux runtime and run it?</string>
+    <string name="notice">960×540 · Tap to click, double tap to open, long press for right click. Files saved in Wine stay inside Termux.</string>
 </resources>

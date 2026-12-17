@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND"/>
+    <queries><package android:name="com.termux"/></queries>
     <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/backup" android:label="Shio" android:icon="@drawable/mark"
         android:theme="@style/Shio">
+        <receiver android:name=".TermuxResult" android:exported="false"/>
+        <activity android:name=".WineActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".WindowActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
