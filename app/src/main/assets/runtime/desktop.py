@@ -1,6 +1,6 @@
 """Shio single-session Wine host. Runs inside the on-device Debian userland."""
 from pathlib import Path
-from PIL import ImageGrab
+import zlib
 import ctypes as ct
 import time
 import hashlib
@@ -34,7 +34,9 @@ def message(stream):
 
 
 def respond(stream, data=b'', error=False):
-    stream.write(struct.pack('>i', -len(data) if error else len(data)) + data)
+    stream.write(struct.pack('>i', -len(data) if error else len(data)))
+    if data:
+        stream.write(data)
     stream.flush()
 
 
@@ -70,6 +72,65 @@ def load_guest(stream, directory):
         if f.read(2) != b'MZ' or digest.hexdigest() != request['sha256']:
             raise ValueError('EXE mismatch')
     return str(guest), digest.hexdigest(), bool(request.get('game')), bool(request.get('demo'))
+
+
+class XImage(ct.Structure):
+    # Public Xlib XImage prefix, up to the RGB masks.
+    _fields_ = [(n, ct.c_int) for n in ('width', 'height', 'xoffset', 'format')] + [
+        ('data', ct.c_void_p)] + [(n, ct.c_int) for n in (
+            'order', 'unit', 'bit_order', 'pad', 'depth', 'stride', 'bpp')] + [
+        (n, ct.c_ulong) for n in ('red', 'green', 'blue')]
+
+
+class GameFrames:
+    """Read the Xvfb BGRX surface directly, without RGB repacking or a second display."""
+    def __init__(self, pad):
+        self.x, self.display = x, display = pad.x, pad.display
+        x.XDefaultRootWindow.restype = ct.c_ulong
+        x.XGetImage.restype = ct.POINTER(XImage)
+        self.root = ct.c_ulong(x.XDefaultRootWindow(display))
+        self.w = x.XDisplayWidth(display, 0)
+        self.h = x.XDisplayHeight(display, 0)
+        if (self.w, self.h) not in ((640, 360), (960, 540)):
+            raise ValueError('Display size')
+        self.jpeg = j = ct.CDLL('libturbojpeg.so.0')
+        j.tjInitCompress.restype = ct.c_void_p
+        j.tjBufSize.restype = ct.c_ulong
+        self.capacity = j.tjBufSize(self.w, self.h, 2)  # TJSAMP_420
+        self.buffer = ct.create_string_buffer(self.capacity)
+        self.encoder = ct.c_void_p(j.tjInitCompress())
+        if not self.encoder:
+            raise RuntimeError('JPEG init')
+        self.last = None
+
+    def send(self, stream):
+        image = self.x.XGetImage(self.display, self.root, 0, 0, self.w, self.h, ct.c_ulong(-1), 2)
+        if not image:
+            raise RuntimeError('XGetImage')
+        try:
+            frame = image.contents
+            if (frame.width, frame.height, frame.depth, frame.bpp, frame.order, frame.stride,
+                    frame.red, frame.green, frame.blue) != (
+                    self.w, self.h, 24, 32, 0, self.w * 4, 0xff0000, 0xff00, 0xff):
+                raise ValueError('Xvfb pixel format')
+            pixels = (ct.c_ubyte * (self.h * frame.stride)).from_address(frame.data)
+            digest = zlib.crc32(pixels)
+            if digest == self.last:
+                respond(stream)
+                return
+            dest = ct.c_void_p(ct.addressof(self.buffer))
+            size = ct.c_ulong(self.capacity)
+            # TJPF_BGRX, TJSAMP_420, TJFLAG_NOREALLOC. No pointer survives XDestroyImage.
+            if self.jpeg.tjCompress2(self.encoder, pixels, self.w, frame.stride, self.h, 3,
+                                     ct.byref(dest), ct.byref(size), 2, 85, 1024):
+                raise RuntimeError('JPEG encoding')
+            self.last = digest
+        finally:
+            self.x.XDestroyImage(image)
+        respond(stream, memoryview(self.buffer)[:size.value])
+
+    def close(self):
+        self.jpeg.tjDestroy(self.encoder)
 
 
 class Pad:
@@ -143,9 +204,13 @@ def run(stream):
             env['WINEDEBUG'] = 'err+all,warn+module'
         proc = subprocess.Popen([*box, wine, program], cwd=str(Path(program).parent) if program.startswith("/") else tmp, env=env, start_new_session=True,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
-        pad = None
+        pad = frames = None
         try:
             pad = Pad() if game else None
+            if game:
+                frames = GameFrames(pad)
+            else:
+                from PIL import ImageGrab
             last = None
             checking = ident == "notepad" or demo
             check_at = 0
@@ -179,19 +244,24 @@ def run(stream):
                     pad.set_keys(command['keys'])
                 else:
                     event(command)
+                if frames:
+                    if checking:
+                        respond(stream)
+                    else:
+                        frames.send(stream)
+                    continue
                 image = ImageGrab.grab(xdisplay=os.environ['DISPLAY'])
-                digest = hash(image.tobytes()) if game else hashlib.blake2s(image.tobytes()).digest()
+                digest = hashlib.blake2s(image.tobytes()).digest()
                 data = b''
                 if digest != last and (last is not None or image.getbbox() is not None):
                     frame = io.BytesIO()
-                    if game:
-                        image.save(frame, format='JPEG', quality=85)
-                    else:
-                        image.save(frame, format='PNG', compress_level=2)
+                    image.save(frame, format='PNG', compress_level=2)
                     data = frame.getvalue()
                     last = digest
                 respond(stream, data)
         finally:
+            if frames:
+                frames.close()
             if pad:
                 pad.close()
             if proc.poll() is None:

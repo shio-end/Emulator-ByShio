@@ -5,7 +5,7 @@ arch=$(dpkg --print-architecture)
 case "$arch" in arm64|amd64) ;; *) exit 1;; esac
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends ca-certificates curl xz-utils python3 python3-pil \
+apt-get install -y --no-install-recommends ca-certificates curl xz-utils python3 python3-pil libturbojpeg0 \
   xvfb xauth xdotool fonts-dejavu-core fonts-thai-tlwg libgl1 libgl1-mesa-dri libglx-mesa0 libxtst6 libxinerama1 \
   libxcursor1 libxrandr2 libxrender1 libxi6 libxxf86vm1 libxcomposite1 libxext6 libxfixes3 \
   libfreetype6 libfontconfig1 libasound2t64 libgnutls30t64 libudev1 libvulkan1

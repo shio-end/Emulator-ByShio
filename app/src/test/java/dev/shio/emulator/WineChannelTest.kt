@@ -44,9 +44,9 @@ class WineChannelTest {
         var frames = 0
         WineChannel().use { channel ->
             channel.input("""{"type":"key","key":"Tab"}""")
-            channel.run(guest, "a".repeat(64), proc) {
+            channel.run(guest, "a".repeat(64), proc) { data, length ->
                 frames++
-                assertArrayEquals(byteArrayOf(1, 2), it)
+                assertArrayEquals(byteArrayOf(1, 2), data.copyOf(length))
             }
         }
         assertEquals(1, frames)
@@ -60,7 +60,7 @@ class WineChannelTest {
 
     @Test fun malformedFrameIsRejectedBeforeAllocation() {
         val proc = Child(byteArrayOf(127, -1, -1, -1))
-        val result = runCatching { WineChannel().use { it.run(null, null, proc) { fail() } } }
+        val result = runCatching { WineChannel().use { it.run(null, null, proc) { _, _ -> fail() } } }
         assertTrue(result.exceptionOrNull() is IllegalArgumentException)
     }
 }

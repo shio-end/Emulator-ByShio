@@ -14,6 +14,11 @@ internal class WineChannel(
     private val events = ArrayBlockingQueue<String>(32)
     @Volatile private var active: Process? = null
     @Volatile private var stopped = false
+    @Volatile private var foreground = true
+    fun visible(value: Boolean) {
+        foreground = value
+        if (value) events.offer(POLL)
+    }
     fun input(event: String) = events.offer(event)
 
     // Each pad event is a complete state. Never discard a release on a congested pipe.
@@ -32,7 +37,7 @@ internal class WineChannel(
         flush()
     }
 
-    fun run(guest: File?, digest: String?, process: Process, frame: (ByteArray) -> Unit) {
+    fun run(guest: File?, digest: String?, process: Process, frame: (ByteArray, Int) -> Unit) {
         active = process
         try {
             if (stopped) return
@@ -45,12 +50,18 @@ internal class WineChannel(
                 guest.inputStream().use { it.copyTo(sink) }
                 sink.flush()
             }
+            var buffer = ByteArray(64 * 1024)
+            var unchanged = 0
             var next = System.nanoTime()
             while (!stopped) {
                 val wait = if (game) (next - System.nanoTime()).coerceAtLeast(0L) else 135_000_000L
-                val event = events.poll(wait, java.util.concurrent.TimeUnit.NANOSECONDS)
-                next = System.nanoTime() + gameDelay * 1_000_000L
-                sink.sendJson(event ?: """{"type":"poll"}""")
+                // Drain key releases even when hidden, then sleep until input or resume.
+                val event = if (foreground) events.poll(wait, java.util.concurrent.TimeUnit.NANOSECONDS)
+                    else events.take()
+                if (stopped) break
+                if (event != null) unchanged = 0
+                next = System.nanoTime() + (if (unchanged >= 12) 120L else gameDelay) * 1_000_000L
+                sink.sendJson(event ?: POLL)
                 val n = source.readInt()
                 if (n in -512..-1) {
                     val reason = ByteArray(-n).also { source.readFully(it) }.decodeToString()
@@ -58,7 +69,15 @@ internal class WineChannel(
                     throw IOException(reason.take(100))
                 }
                 require(n in 0..(3 * 1024 * 1024))
-                if (n > 0) frame(ByteArray(n).also { source.readFully(it) })
+                if (n == 0) {
+                    if (unchanged < 12) unchanged++
+                    continue
+                }
+                unchanged = 0
+                if (n > buffer.size) buffer = ByteArray(maxOf(n, buffer.size * 2).coerceAtMost(3 * 1024 * 1024))
+                source.readFully(buffer, 0, n)
+                // The callback consumes this frame synchronously before the next pipe read.
+                frame(buffer, n)
             }
         } finally {
             active = null
@@ -69,11 +88,13 @@ internal class WineChannel(
 
     override fun close() {
         stopped = true
+        events.offer(POLL)
         val process = active ?: return
         kotlin.concurrent.thread(isDaemon = true) { process.destroy() }
     }
 
     companion object {
+        private const val POLL = """{"type":"poll"}"""
         const val LIMIT = 128L * 1024 * 1024
         private fun hex(data: ByteArray) = data.joinToString("") { "%02x".format(it) }
 

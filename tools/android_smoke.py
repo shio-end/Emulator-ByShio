@@ -1,5 +1,6 @@
 """Black-box smoke test for an English Android emulator with the debug APK installed."""
 from pathlib import Path
+from PIL import Image
 import re
 import subprocess
 import time
@@ -70,6 +71,19 @@ def game():
     game_status('D3D9 - Ready - lane 2')
     time.sleep(1)
     capture('relay-start')
+    # Hide the surface and return via Back without restarting the game.
+    adb('shell', 'am', 'start', '-W', '-a', 'android.settings.SETTINGS')
+    time.sleep(1)
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+    find('SPACE')
+    time.sleep(1)
+    capture('relay-resumed')
+    for name in ('relay-start', 'relay-resumed'):
+        with Image.open('screens/' + name + '.png') as shot:
+            pixels = shot.convert('RGB').resize((180, 320))
+            # Pink neon rails distinguish the scene from the Android controls.
+            assert sum(r > 180 and g < 125 and b > 75 for r,g,b in pixels.getdata()) > 20, name
+    print('PASS: rendered game before and after backgrounding', flush=True)
     press('SPACE')
     press('▶')
     game_status('D3D9 - Running - lane 3')

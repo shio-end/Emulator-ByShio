@@ -2,7 +2,6 @@ package dev.shio.emulator
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -18,7 +17,8 @@ class WineActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var channel: WineChannel? = null
     private lateinit var progress: ProgressBar
-    private lateinit var screen: ImageView
+    private lateinit var screen: FrameSurface
+    private val size get() = if (demo) DesktopSize.RELAY else DesktopSize.NORMAL
     private lateinit var starting: TextView
     private val demo by lazy { intent.getBooleanExtra("demo", false) }
     private val gameId by lazy { intent.getStringExtra("gameId") }
@@ -66,10 +66,11 @@ class WineActivity : Activity() {
         val entry = intent.getStringExtra("entry")
         val request = gameId?.let { JSONObject().put("app", "library").put("id", it)
             .put("path", entry).toString() }
-        val delay = if (game && DeviceProbe.device(this).auto(DeviceProbe.health(this)) == Mode.ECO) 50L else 33L
+        val eco = game && DeviceProbe.device(this).auto(DeviceProbe.health(this)) == Mode.ECO
+        val delay = if (eco) 50L else 33L
         val connection = WineChannel(demo, request, delay)
         channel = connection
-        desktop()
+        desktop(eco)
         worker.execute {
             var temp: File? = null
             var result = R.string.wine_error
@@ -105,15 +106,13 @@ class WineActivity : Activity() {
                     progress.visibility = View.GONE
                     starting.setText(R.string.connecting)
                 }
-                connection.run(temp, hash, OfflineRuntime.start(this, root, gameDir)) { bytes ->
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                    require(bounds.outWidth == 960 && bounds.outHeight == 540)
-                    val bitmap = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
-                    runOnUiThread {
-                        if (channel === connection) {
-                            screen.setImageBitmap(bitmap)
-                            starting.visibility = View.GONE
+                var first = true
+                connection.run(temp, hash, OfflineRuntime.start(this, root, gameDir, size, eco)) { bytes, length ->
+                    if (channel === connection) {
+                        screen.show(bytes, length)
+                        if (first) {
+                            first = false
+                            runOnUiThread { if (channel === connection) starting.visibility = View.GONE }
                         }
                     }
                 }
@@ -153,15 +152,14 @@ class WineActivity : Activity() {
 
     // Pointer coordinates are part of the guest protocol, unlike an Android button.
     @android.annotation.SuppressLint("ClickableViewAccessibility")
-    private fun desktop() {
+    private fun desktop(eco: Boolean) {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val root = LinearLayout(this).apply {
             fitsSystemWindows = true
             orientation = LinearLayout.VERTICAL
         }
         val panel = FrameLayout(this)
-        screen = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
+        screen = FrameSurface(this, size, eco).apply {
             contentDescription = "Wine"
         }
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -174,7 +172,7 @@ class WineActivity : Activity() {
             override fun onLongPress(e: MotionEvent) { pointer(e, "right") }
         })
         screen.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
-        panel.addView(screen, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        panel.addView(screen, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.CENTER))
         starting = label(getString(R.string.connecting), 16f, mint)
         starting.gravity = Gravity.CENTER
         panel.addView(starting, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
@@ -205,11 +203,10 @@ class WineActivity : Activity() {
     }
 
     private fun pointer(e: MotionEvent, kind: String): Boolean {
-        val scale = minOf(screen.width / 960f, screen.height / 540f)
-        if (scale <= 0 || screen.drawable == null) return false
-        val x = (e.x - screen.width / 2f) / scale + 480
-        val y = (e.y - screen.height / 2f) / scale + 270
-        if (x !in 0f..959.99f || y !in 0f..539.99f) return false
+        if (!screen.hasFrame || screen.width <= 0 || screen.height <= 0) return false
+        val x = e.x * size.w / screen.width
+        val y = e.y * size.h / screen.height
+        if (x < 0 || x >= size.w || y < 0 || y >= size.h) return false
         return channel?.input(JSONObject().put("type", kind).put("x", x.toInt())
             .put("y", y.toInt()).toString()) == true
     }
@@ -230,6 +227,16 @@ class WineActivity : Activity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (controls?.hardware(event) == true) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        channel?.visible(true)
+    }
+
+    override fun onStop() {
+        channel?.visible(false)
+        super.onStop()
     }
 
     override fun onPause() {

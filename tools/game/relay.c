@@ -185,7 +185,7 @@ static void key(int k) {
 static LRESULT CALLBACK events(HWND h,UINT m,WPARAM w,LPARAM l) {
     if(m==WM_DESTROY) { PostQuitMessage(0); return 0; }
     if(m==WM_KEYDOWN && !(l & (1L<<30))) { key((int)w); return 0; }
-    if(m==WM_LBUTTONDOWN) { int px=LOWORD(l); key(state!=RACING?VK_SPACE:px<320?VK_LEFT:px>640?VK_RIGHT:VK_SPACE); return 0; }
+    if(m==WM_LBUTTONDOWN) { RECT r; GetClientRect(h,&r); int px=LOWORD(l)*3; key(state!=RACING?VK_SPACE:px<r.right?VK_LEFT:px>r.right*2?VK_RIGHT:VK_SPACE); return 0; }
     return DefWindowProcA(h,m,w,l);
 }
 static void update(float dt) {
@@ -206,7 +206,8 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show) {
     (void)prev; (void)args; (void)show;
     WNDCLASSA wc={0}; wc.lpfnWndProc=events; wc.hInstance=h; wc.lpszClassName="ShioRelay";
     RegisterClassA(&wc);
-    window=CreateWindowA(wc.lpszClassName,"Night Relay",WS_POPUP|WS_VISIBLE,0,0,960,540,NULL,NULL,h,NULL);
+    int compact=GetSystemMetrics(SM_CXSCREEN)==WIDTH;
+    window=CreateWindowA(wc.lpszClassName,"Night Relay",WS_POPUP|WS_VISIBLE,0,0,compact?WIDTH:960,compact?HEIGHT:540,NULL,NULL,h,NULL);
     IDirect3D9 *d=Direct3DCreate9(D3D_SDK_VERSION);
     if(!d || !window) return 2;
     D3DPRESENT_PARAMETERS pp={0};
@@ -226,6 +227,7 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show) {
     DEV(SetTextureStageState,0,D3DTSS_COLOROP,D3DTOP_SELECTARG1);
     DEV(SetTextureStageState,0,D3DTSS_COLORARG1,D3DTA_DIFFUSE);
     SetForegroundWindow(window); SetFocus(window);
+    DWORD interval=GetEnvironmentVariableA("SHIO_ECO",NULL,0)?50:33;
     DWORD last=GetTickCount(); int first=1;
     for(;;) {
         MSG msg;
@@ -234,7 +236,11 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show) {
             TranslateMessage(&msg); DispatchMessage(&msg);
         }
         DWORD now=GetTickCount();
-        if(now-last<33) { Sleep(3); continue; }
+        DWORD target=state==PAUSED?200:interval;
+        if(now-last<target) {
+            MsgWaitForMultipleObjects(0,NULL,FALSE,target-(now-last),QS_ALLINPUT);
+            continue;
+        }
         update(fminf(.08f,(now-last)/1000.f)); last=now;
         DEV(Clear,0,NULL,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,RGBX(DARK),1,0);
         if(SUCCEEDED(IDirect3DDevice9_BeginScene(device))) {
