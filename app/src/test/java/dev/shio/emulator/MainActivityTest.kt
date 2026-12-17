@@ -1,0 +1,49 @@
+package dev.shio.emulator
+
+import android.content.Intent
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+class MainActivityTest {
+    private fun View.findText(value: String): TextView? {
+        if (this is TextView && text.toString() == value) return this
+        if (this is ViewGroup) for (i in 0 until childCount) {
+            getChildAt(i).findText(value)?.let { return it }
+        }
+        return null
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "th-rTH")
+    fun thaiDemoAndPicker() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        val root = activity.window.decorView
+        try {
+            assertEquals("ลองทดสอบ CPU", activity.getString(R.string.demo))
+            root.findText("ลองทดสอบ CPU")!!.performClick()
+            val expected = activity.getString(R.string.done, 55, 33)
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (root.findText(expected) == null && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            assertNotNull(root.findText(expected))
+            root.findText("เลือกไฟล์ .exe")!!.performClick()
+            val request = shadowOf(activity).nextStartedActivityForResult.intent
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT, request.action)
+            assertTrue(request.hasCategory(Intent.CATEGORY_OPENABLE))
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+}

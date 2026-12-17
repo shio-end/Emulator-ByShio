@@ -28,7 +28,7 @@ class MainActivity : Activity() {
     private val device by lazy {
         val mem = ActivityManager.MemoryInfo()
         getSystemService(ActivityManager::class.java).getMemoryInfo(mem)
-        val vk = packageManager.systemAvailableFeatures.firstOrNull {
+        val vk = packageManager.systemAvailableFeatures.orEmpty().firstOrNull {
             it.name == PackageManager.FEATURE_VULKAN_HARDWARE_VERSION
         }?.version ?: 0
         Device("arm64-v8a" in Build.SUPPORTED_ABIS, mem.totalMem / 1048576, vk)
@@ -135,7 +135,7 @@ class MainActivity : Activity() {
             group(14, color = "#1A1D2B").apply {
                 label(getString(R.string.device), 18, bold = true)
                 row("Android " + Build.VERSION.RELEASE, Build.MODEL)
-                row(getString(R.string.cpu), Build.SUPPORTED_ABIS.first())
+                row(getString(R.string.cpu), Build.SUPPORTED_ABIS.firstOrNull() ?: getString(R.string.none))
                 row(getString(R.string.ram), "%.1f GiB".format(device.ramMiB / 1024.0))
                 val vk = device.vulkan
                 row("Vulkan", if (vk == 0) getString(R.string.none)
