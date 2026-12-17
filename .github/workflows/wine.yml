@@ -1,0 +1,29 @@
+name: Wine on ARM64
+on:
+  push:
+    branches: [main, runtime-v04]
+    paths:
+      - 'app/src/main/assets/runtime/**'
+      - 'tools/wine_smoke.py'
+      - '.github/workflows/wine.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wine-arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Wine Notepad and a selected EXE through Box64
+        run: |
+          mkdir -p frames
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/frames:/frames" -w /frames debian:trixie \
+            bash -ec 'bash /src/app/src/main/assets/runtime/install.sh
+              xvfb-run -a -s "-screen 0 960x540x24 -nolisten tcp" python3 /src/tools/wine_smoke.py /opt/wine-10.0-amd64-wow64/lib/wine/x86_64-windows/notepad.exe'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Shio-Wine-ARM64
+          path: frames/*.png
+          if-no-files-found: ignore
