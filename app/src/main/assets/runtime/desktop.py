@@ -2,18 +2,15 @@
 from pathlib import Path
 from PIL import ImageGrab
 import hashlib
-import hmac
 import io
 import json
 import os
 import platform
 import signal
-import socket
 import struct
 import subprocess
 import sys
 import tempfile
-import time
 
 
 def read_exact(stream, n):
@@ -37,16 +34,6 @@ def message(stream):
 def respond(stream, data=b'', error=False):
     stream.write(struct.pack('>i', -len(data) if error else len(data)) + data)
     stream.flush()
-
-
-def authenticate(stream, key):
-    challenge = read_exact(stream, 32)
-    def mac(role):
-        return hmac.digest(key, role + challenge, 'sha256')
-    stream.write(mac(b'host'))
-    stream.flush()
-    if not hmac.compare_digest(read_exact(stream, 32), mac(b'app')):
-        raise ValueError('Unpaired')
 
 
 def load_guest(stream, directory):
@@ -139,19 +126,13 @@ def run(stream):
                     pass
 
 
-def main():
-    port, key = sys.stdin.readline().strip().split(':')
-    with socket.create_connection(('127.0.0.1', int(port)), timeout=30) as channel:
-        with channel.makefile('rwb') as stream:
-            authenticate(stream, bytes.fromhex(key))
-            try:
-                run(stream)
-            except (EOFError, ConnectionError, TimeoutError):
-                pass
-            except Exception as exc:
-                respond(stream, ('Runtime: ' + type(exc).__name__).encode(), True)
-                raise
-
-
 if __name__ == '__main__':
-    main()
+    # Only the parent app has the other ends of these private pipes.
+    with io.BufferedRWPair(sys.stdin.buffer, sys.stdout.buffer) as stream:
+        try:
+            run(stream)
+        except (EOFError, ConnectionError, BrokenPipeError):
+            pass
+        except Exception as exc:
+            respond(stream, ('Runtime: ' + type(exc).__name__).encode(), True)
+            raise

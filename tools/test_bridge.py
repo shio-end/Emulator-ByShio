@@ -44,30 +44,3 @@ esac'''
     launch('--demo', status=3)
     profile.write_text(f'{key}\n999\n960x540\n')
     launch('--demo', status=3)
-
-# Exercise the exact bash -c call sent to Termux. Do not install anything.
-script = (launcher.parent / 'runtime/termux.sh').read_text()
-with TemporaryDirectory() as tmp:
-    proot = Path(tmp) / 'proot-distro'
-    proot.write_text('''#!/bin/sh
-test "$1 $2 $3 $4" = "login shio --isolated --" || exit 20
-case "$5" in
-    /bin/true) exit 0 ;;
-    /bin/bash) exec bash -c "$7" ;;
-    xvfb-run) exec cat ;;
-    *) exit 21 ;;
-esac
-''')
-    proot.chmod(0o700)
-
-    def termux(mode, payload, stdin=''):
-        return subprocess.run(['bash', '-c', script, 'shio', mode, payload],
-                              env=dict(PATH=tmp + os.pathsep + os.environ['PATH']),
-                              input=stdin, capture_output=True, text=True, timeout=5)
-
-    success = termux('setup', 'seq 100000; echo SHIO_RUNTIME_INSTALLED')
-    assert success.returncode == 0 and success.stdout == 'SHIO_RUNTIME_INSTALLED\n'
-    assert termux('setup', 'echo partial; exit 42').returncode == 42
-    ticket = '1234:single-use-ticket\n'
-    start = termux('start', 'unused', ticket)
-    assert start.returncode == 0 and start.stdout == ticket

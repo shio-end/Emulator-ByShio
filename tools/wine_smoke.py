@@ -1,12 +1,9 @@
 """Exercise the on-device display protocol with real Wine Notepad and X11."""
 import hashlib
-import hmac
 import io
 import json
 import os
 from pathlib import Path
-import secrets
-import socket
 import struct
 import subprocess
 import sys
@@ -32,22 +29,9 @@ def launch(exe=None):
             assert img.size == (960, 540)
             return img
 
-    key = secrets.token_bytes(32)
-    with socket.socket() as server:
-        server.bind(('127.0.0.1', 0))
-        server.listen()
-        server.settimeout(30)
-        process = subprocess.Popen([sys.executable, str(host)], stdin=subprocess.PIPE)
-        process.stdin.write(f'{server.getsockname()[1]}:{key.hex()}\n'.encode())
-        process.stdin.close()
-        conn, _ = server.accept()
-    with conn, conn.makefile('rwb') as stream:
-        conn.settimeout(35)
-        nonce = secrets.token_bytes(32)
-        stream.write(nonce)
-        stream.flush()
-        assert stream.read(32) == hmac.digest(key, b'host' + nonce, 'sha256')
-        stream.write(hmac.digest(key, b'app' + nonce, 'sha256'))
+    process = subprocess.Popen([sys.executable, '-u', str(host)], stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE)
+    with io.BufferedRWPair(process.stdout, process.stdin) as stream:
         if exe:
             content = exe.read_bytes()
             send(dict(app='file', length=len(content), sha256=hashlib.sha256(content).hexdigest()))
@@ -69,7 +53,7 @@ def launch(exe=None):
         subprocess.run(['xdotool', 'windowfocus', windows.stdout.split()[0]], check=True)
         time.sleep(.8)
         frame()
-        frame('text', text='Shio 0.4 Windows')
+        frame('text', text='Shio 0.5 Windows')
         time.sleep(.7)
         frame('key', key='Return')
         time.sleep(.3)

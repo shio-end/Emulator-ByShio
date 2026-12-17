@@ -1,8 +1,9 @@
-name: Wine on ARM64
+name: Offline runtime
 on:
   push:
-    branches: [main, runtime-v04]
+    branches: [main, standalone-v05]
     paths:
+      - 'tools/runtime/**'
       - 'app/src/main/assets/runtime/**'
       - 'tools/wine_smoke.py'
       - '.github/workflows/wine.yml'
@@ -10,27 +11,18 @@ on:
 permissions:
   contents: read
 jobs:
-  wine-arm:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 12
+  runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare an ARM64 test userland
-        run: |
-          mkdir -p frames
-          docker run --init -d --name shio-test -v "$PWD:/src:ro" -v "$PWD/frames:/frames" -w /frames debian:trixie sleep 700
-      - name: Install and verify pinned runtimes
-        run: docker exec shio-test timeout -k 10 240 bash /src/app/src/main/assets/runtime/install.sh
-      - name: Test both Wine Notepad entry points
-        run: |
-          docker exec shio-test timeout -k 10 320 xvfb-run -a -s "-screen 0 960x540x24 -nolisten tcp" \
-            python3 -u /src/tools/wine_smoke.py /opt/wine-10.0-amd64-wow64/lib/wine/x86_64-windows/notepad.exe
-      - name: Collect runtime diagnostics
-        if: failure()
-        run: docker top shio-test
+      - run: bash tools/runtime/build.sh
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: Shio-Wine-ARM64
+          name: Wine-screens-${{ matrix.os }}
           path: frames/*.png
-          if-no-files-found: ignore
+          if-no-files-found: error
