@@ -1,5 +1,5 @@
 #!/bin/bash
-# Executed inside the dedicated Debian userland, only on explicit installation.
+# Executed only at build time in a disposable Debian container.
 set -eu
 arch=$(dpkg --print-architecture)
 case "$arch" in arm64|amd64) ;; *) exit 1;; esac

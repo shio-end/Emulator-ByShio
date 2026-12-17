@@ -8,6 +8,7 @@ permissions:
   contents: read
 jobs:
   arm:
+    if: github.ref != 'refs/heads/standalone-v05'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 16
     steps:
@@ -59,12 +60,12 @@ jobs:
           ! grep -E 'RUN_COMMAND|INTERNET' permissions.txt
           ls -lh "$apk"
           sha256sum "$apk"
-      - uses: actions/upload-artifact@v4
+          cp "$apk" Shio-0.5-arm64.apk
+      - uses: actions/upload-artifact@v7
         with:
-          name: Shio-v0.5-arm64
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: Shio-0.5-arm64.apk
+          archive: false
           if-no-files-found: error
-          compression-level: 0
   android-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 22
@@ -78,7 +79,18 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platforms;android-35 build-tools;35.0.0 platform-tools"
-      - run: bash tools/runtime/build.sh
+      - uses: actions/cache/restore@v4
+        id: guest
+        with:
+          path: app/build/standalone/
+          key: shio-amd64-${{ hashFiles('tools/runtime/**') }}
+      - if: steps.guest.outputs.cache-hit != 'true'
+        run: bash tools/runtime/build.sh
+      - if: steps.guest.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/build/standalone/
+          key: shio-amd64-${{ hashFiles('tools/runtime/**') }}
       - run: ./gradlew -Psmoke assembleDebug
       - name: Enable hardware acceleration for this runner
         run: |

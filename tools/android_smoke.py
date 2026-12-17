@@ -63,7 +63,6 @@ try:
     tap('Count')
     find('9')
     capture('notes')
-    tap('Close')
     home()
     tap('Open Wine Notepad')
     find('Keyboard')
@@ -79,14 +78,21 @@ try:
     time.sleep(2)
     capture('notepad')
     tap('Keyboard')
+    def tap_node(node):
+        a, b, c, d = map(int, re.findall(r'\d+', node.get('bounds')))
+        adb('shell', 'input', 'tap', (a + c) // 2, (b + d) // 2)
+        time.sleep(.5)
+    tap_node(next(n for n in screen() if n.get('class') == 'android.widget.EditText'))
     adb('shell', 'input', 'text', 'ShioOffline')
-    adb('shell', 'input', 'keyevent', 'BACK')
-    tap('Send text')
+    find('ShioOffline')
+    if b'mInputShown=true' in adb('shell', 'dumpsys', 'input_method'):
+        adb('shell', 'input', 'keyevent', 'BACK')
+    tap_node(next(n for n in screen() if n.get('resource-id') == 'android:id/button1'))
     time.sleep(2)
     capture('notepad-text')
     print('PASS: offline Wine Notepad running in the Android app')
     print('PASS: Calc.exe 12 x 3 = 36, Notes.exe HelloShio = 9')
 except Exception:
     capture('failure')
-    print(adb('logcat', '-d', 'AndroidRuntime:E', 'ShioRuntime:D', '*:S').decode(errors='replace')[-5000:])
+    print(adb('logcat', '-d', 'AndroidRuntime:E', 'ShioRuntime:D', '*:S').decode(errors='replace')[-24000:])
     raise

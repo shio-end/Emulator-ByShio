@@ -93,6 +93,8 @@ def run(stream):
                    WINEDLLOVERRIDES='mscoree,mshtml=', BOX64_NOBANNER='1',
                    BOX64_LD_LIBRARY_PATH='/usr/x86_64-linux-gnu/lib',
                    LIBGL_ALWAYS_SOFTWARE='1')
+        if os.getenv('SHIO_TRACE') == '1':
+            env['WINEDEBUG'] = 'err+all,warn+module,trace+process,trace+loaddll'
         proc = subprocess.Popen([*box, wine, program], cwd=tmp, env=env, start_new_session=True,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         try:

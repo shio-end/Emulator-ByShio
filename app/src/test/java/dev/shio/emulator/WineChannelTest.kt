@@ -21,4 +21,46 @@ class WineChannelTest {
         assertTrue(runCatching { WineChannel.stage(bytes.inputStream(), file, uri, ws.id) }.isFailure)
     }
 
+    private class Child(private val reply: ByteArray) : Process() {
+        val sent = ByteArrayOutputStream()
+        override fun getOutputStream() = sent
+        override fun getInputStream() = reply.inputStream()
+        override fun getErrorStream() = ByteArrayInputStream(byteArrayOf())
+        override fun waitFor() = 0
+        override fun exitValue() = 0
+        override fun destroy() {}
+    }
+
+    @Test fun exchangeFramesOnPrivatePipes() {
+        val reply = ByteArrayOutputStream()
+        DataOutputStream(reply).use {
+            it.writeInt(2)
+            it.write(byteArrayOf(1, 2))
+            it.writeInt(-11)
+            it.writeBytes("Wine exit 0")
+        }
+        val proc = Child(reply.toByteArray())
+        val guest = temp.newFile().apply { writeText("MZsample") }
+        var frames = 0
+        WineChannel().use { channel ->
+            channel.input("""{"type":"key","key":"Tab"}""")
+            channel.run(guest, "a".repeat(64), proc) {
+                frames++
+                assertArrayEquals(byteArrayOf(1, 2), it)
+            }
+        }
+        assertEquals(1, frames)
+        val data = DataInputStream(proc.sent.toByteArray().inputStream())
+        fun bytes(n: Int) = ByteArray(n).also { data.readFully(it) }.decodeToString()
+        assertTrue(bytes(data.readInt()).contains("\"length\":8"))
+        assertEquals("MZsample", bytes(8))
+        assertTrue(bytes(data.readInt()).contains("Tab"))
+        assertTrue(bytes(data.readInt()).contains("poll"))
+    }
+
+    @Test fun malformedFrameIsRejectedBeforeAllocation() {
+        val proc = Child(byteArrayOf(127, -1, -1, -1))
+        val result = runCatching { WineChannel().use { it.run(null, null, proc) { fail() } } }
+        assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+    }
 }
