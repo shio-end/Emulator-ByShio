@@ -112,7 +112,17 @@ class WineActivity : Activity() {
                 connection.close()
                 temp?.delete()
                 runOnUiThread {
-                    if (channel === connection && !isDestroyed && !isFinishing) stop(getString(result))
+                    if (channel === connection && !isDestroyed && !isFinishing) {
+                        if (result == R.string.finished) stop(getString(result))
+                        else {
+                            channel = null
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            AlertDialog.Builder(this).setTitle(intent.getStringExtra("name") ?: "Wine")
+                                .setMessage(result)
+                                .setPositiveButton(android.R.string.ok) { _, _ -> finish() }
+                                .setOnCancelListener { finish() }.show()
+                        }
+                    }
                 }
             }
         }

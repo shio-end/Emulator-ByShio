@@ -114,13 +114,12 @@ internal object OfflineRuntime {
             "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "TMPDIR=/tmp",
             "USER=root", "TZ=UTC", "WINELOADERNOEXEC=1",
             if (context.packageName.endsWith(".smoke")) "SHIO_TRACE=1" else "SHIO_TRACE=0", "PYTHONDONTWRITEBYTECODE=1",
-            "/usr/bin/xvfb-run", "-a", "-s", "-screen 0 960x540x24 -nolisten tcp -extension MIT-SHM",
+            "/usr/bin/xvfb-run", "-a", "-s", "-screen 0 960x540x24 -noreset -nolisten tcp -extension MIT-SHM",
             "/usr/bin/python3", "-u", "-c", script
         ).directory(context.filesDir)
         builder.environment().apply {
             clear()
             put("LD_LIBRARY_PATH", lib.path)
-            put("PROOT_NO_SECCOMP", "1")
             put("PROOT_LOADER", File(lib, "libloader.so").path)
             put("PROOT_TMP_DIR", context.cacheDir.path)
             put("PATH", "/system/bin")

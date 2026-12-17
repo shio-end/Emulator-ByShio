@@ -12,5 +12,5 @@ for row in sys.stdin:
     p,s,v=row.strip().split("\t")
     print(p,s,v,"https://snapshot.debian.org/package/"+s+"/"+urllib.parse.quote(v,safe="")+"/",sep="\t")' > app/build/standalone/assets/runtime/packages.tsv
 docker export "$name" | python3 tools/runtime/package.py "$arch"
-docker exec "$name" timeout -k 10 320 xvfb-run -a -s "-screen 0 960x540x24 -nolisten tcp" \
+docker exec "$name" timeout -k 10 320 xvfb-run -a -s "-screen 0 960x540x24 -noreset -nolisten tcp -extension MIT-SHM" \
   python3 -u /src/tools/wine_smoke.py /opt/wine-10.0-amd64-wow64/lib/wine/x86_64-windows/notepad.exe

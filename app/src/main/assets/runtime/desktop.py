@@ -94,7 +94,7 @@ def run(stream):
                    BOX64_LD_LIBRARY_PATH='/usr/x86_64-linux-gnu/lib',
                    LIBGL_ALWAYS_SOFTWARE='1')
         if os.getenv('SHIO_TRACE') == '1':
-            env['WINEDEBUG'] = 'err+all,warn+module,trace+process,trace+loaddll'
+            env['WINEDEBUG'] = 'err+all,warn+module'
         proc = subprocess.Popen([*box, wine, program], cwd=tmp, env=env, start_new_session=True,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         try:
@@ -118,7 +118,7 @@ def run(stream):
                 image = ImageGrab.grab(xdisplay=os.environ['DISPLAY'])
                 digest = hashlib.blake2s(image.tobytes()).digest()
                 data = b''
-                if digest != last:
+                if digest != last and (last is not None or image.getbbox() is not None):
                     frame = io.BytesIO()
                     image.save(frame, format='PNG', compress_level=2)
                     data = frame.getvalue()

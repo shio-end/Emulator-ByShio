@@ -1,0 +1,5 @@
+--- a/dlls/ntdll/unix/virtual.c
++++ b/dlls/ntdll/unix/virtual.c
+@@ -2758,0 +2759,2 @@
++    /* Shio: Android app-private storage needs Wine's portable read path for PE images. */
++    removable = TRUE;
