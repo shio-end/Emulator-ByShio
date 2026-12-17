@@ -29,6 +29,7 @@ class TermuxBridgeTest {
         val callback = setup.getParcelableExtra("com.termux.RUN_COMMAND_PENDING_INTENT", PendingIntent::class.java)!!
         val result = Intent(shadowOf(callback).savedIntent)
         result.putExtra("result", Bundle().apply {
+            putInt("err", -1)
             putInt("exitCode", 0)
             putString("stdout", "SHIO_RUNTIME_INSTALLED")
         })
@@ -38,6 +39,32 @@ class TermuxBridgeTest {
         TermuxBridge.request(app, "setup")
         TermuxResult().onReceive(app, result)
         assertFalse(prefs.contains("setup.result"))
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun requireBothTermuxAndShellSuccessAndSetupMarker() {
+        val controller = Robolectric.buildActivity(WineActivity::class.java).setup()
+        val app = controller.get()
+        val prefs = app.getSharedPreferences(TermuxBridge.PREFS, 0)
+        fun receive(err: Int?, code: Int, stdout: String = "SHIO_RUNTIME_INSTALLED"): Int {
+            val setup = TermuxBridge.request(app, "setup")
+            val callback = setup.getParcelableExtra("com.termux.RUN_COMMAND_PENDING_INTENT", PendingIntent::class.java)!!
+            val result = Intent(shadowOf(callback).savedIntent)
+            result.putExtra("result", Bundle().apply {
+                if (err != null) putInt("err", err)
+                putInt("exitCode", code)
+                putString("stdout", stdout)
+            })
+            TermuxResult().onReceive(app, result)
+            assertTrue(prefs.contains("setup.result"))
+            return prefs.getInt("setup.result", 0)
+        }
+        assertEquals(-1, receive(0, 0))
+        assertEquals(-1, receive(2, 0))
+        assertEquals(-1, receive(null, 0))
+        assertEquals(42, receive(-1, 42))
+        assertEquals(-1, receive(-1, 0, "partial install"))
+        assertEquals(0, receive(-1, 0))
         controller.pause().stop().destroy()
     }
 }

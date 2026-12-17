@@ -1,5 +1,6 @@
 package dev.shio.emulator
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -49,7 +50,8 @@ class TermuxResult : BroadcastReceiver() {
         if (intent.action != prefs.getString(job, "")) return
         val data = intent.getBundleExtra("result") ?: return
         val code = data.getInt("exitCode", -1)
-        val ok = code == 0 && data.getInt("err", 0) == 0 &&
+        // Termux Errno.ERRNO_SUCCESS is Activity.RESULT_OK (-1). A zero err means cancelled.
+        val ok = code == 0 && data.getInt("err", Activity.RESULT_CANCELED) == Activity.RESULT_OK &&
             (job != TermuxBridge.SETUP || data.getString("stdout").orEmpty().contains("SHIO_RUNTIME_INSTALLED"))
         prefs.edit().putInt("$job.result", if (ok) 0 else if (code == 0) -1 else code).apply()
     }

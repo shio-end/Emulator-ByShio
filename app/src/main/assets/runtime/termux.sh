@@ -1,12 +1,13 @@
 # Invoked by the foreground Shio activity using Termux RUN_COMMAND.
-set -eu
+set -eu -o pipefail
 case "$1" in
   setup)
-    command -v proot-distro >/dev/null || pkg install -y proot-distro
+    command -v proot-distro >/dev/null || pkg install -y proot-distro >&2
     if ! proot-distro login shio --isolated -- /bin/true >/dev/null 2>&1; then
-        proot-distro install debian:trixie --name shio
+        proot-distro install debian:trixie --name shio >&2
     fi
-    exec proot-distro login shio --isolated -- /bin/bash -c "$2"
+    # Keep stdout small so Termux can return the final marker even after a long install.
+    proot-distro login shio --isolated -- /bin/bash -c "$2" | tail -n 1
     ;;
   start)
     # A single-use secret arrives via stdin, never in the process argument list.
