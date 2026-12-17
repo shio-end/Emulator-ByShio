@@ -30,7 +30,7 @@ def launch(exe=None):
             return img
 
     process = subprocess.Popen([sys.executable, '-u', str(host)], stdin=subprocess.PIPE,
-                               stdout=subprocess.PIPE)
+                               stdout=subprocess.PIPE, bufsize=0)
     with io.BufferedRWPair(process.stdout, process.stdin) as stream:
         if exe:
             content = exe.read_bytes()

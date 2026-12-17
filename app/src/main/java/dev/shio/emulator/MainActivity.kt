@@ -21,6 +21,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
+    private lateinit var page: ScrollView
     private lateinit var report: LinearLayout
     private lateinit var pick: Button
     private lateinit var demo: Button
@@ -93,7 +94,7 @@ class MainActivity : Activity() {
         current = retained?.first
         example = retained?.second ?: false
         exporting = retained?.third
-        val page = ScrollView(this)
+        page = ScrollView(this)
         page.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= 35) {
                 val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or
@@ -114,7 +115,7 @@ class MainActivity : Activity() {
                 place(ImageView(this@MainActivity).apply { setImageResource(R.drawable.mark) },
                     width = dp(36), height = dp(36))
                 label("  Shio", 25, bold = true, weight = 1f)
-                label("0.4   ALPHA", 12, mint, bold = true)
+                label("0.5   ALPHA", 12, mint, bold = true)
             }
             group(20, color = "#232039").apply {
                 group(horizontal = true).apply {
@@ -124,10 +125,7 @@ class MainActivity : Activity() {
                 }
                 autoLine = label("", 15, mint, 4, true)
                 label(getString(R.string.detail), 15, "#D3CFE9", 6)
-                action(R.string.notes, true) { launch("Notes.exe") }
-                action(R.string.calc) { launch("Calc.exe") }
-                action(R.string.wine) { startActivity(Intent(this@MainActivity, WineActivity::class.java)) }
-                pick = action(R.string.pick) {
+                pick = action(R.string.pick, true) {
                     val request = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/*"
@@ -135,6 +133,9 @@ class MainActivity : Activity() {
                     try { startActivityForResult(request, 1) }
                     catch (_: android.content.ActivityNotFoundException) { errorMessage() }
                 }
+                action(R.string.wine) { startActivity(Intent(this@MainActivity, WineActivity::class.java)) }
+                action(R.string.notes) { launch("Notes.exe") }
+                action(R.string.calc) { launch("Calc.exe") }
                 demo = action(R.string.demo) { analyze(null) }
             }
             report = group()
@@ -335,6 +336,7 @@ class MainActivity : Activity() {
                     demo.isEnabled = true
                     report.removeAllViews()
                     result.fold({ show(it) }, { errorMessage() })
+                    page.post { page.smoothScrollTo(0, report.top) }
                 }
             }
         }

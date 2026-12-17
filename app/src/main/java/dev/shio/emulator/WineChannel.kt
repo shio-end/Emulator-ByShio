@@ -1,42 +1,15 @@
 package dev.shio.emulator
 
 import java.io.*
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.Socket
 import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.concurrent.ArrayBlockingQueue
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
-/** Single-use local connection. Both endpoints must prove possession of a 256-bit ticket. */
+/** The guest uses a private pair of pipes. No networking, ports or external apps. */
 internal class WineChannel : Closeable {
-    private val secret = ByteArray(32).also { SecureRandom().nextBytes(it) }
-    private val listener = ServerSocket()
     private val events = ArrayBlockingQueue<String>(32)
-    @Volatile private var active: Socket? = null
+    @Volatile private var active: Process? = null
     @Volatile private var stopped = false
-
     fun input(event: String) = events.offer(event)
-
-    private fun mac(role: String, nonce: ByteArray): ByteArray {
-        val h = Mac.getInstance("HmacSHA256")
-        h.init(SecretKeySpec(secret, "HmacSHA256"))
-        h.update(role.toByteArray())
-        return h.doFinal(nonce)
-    }
-
-    private fun authenticate(peer: Socket) {
-        peer.soTimeout = 3000
-        val nonce = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        peer.getOutputStream().write(nonce)
-        val response = ByteArray(32)
-        DataInputStream(peer.getInputStream()).readFully(response)
-        check(MessageDigest.isEqual(mac("host", nonce), response))
-        peer.getOutputStream().write(mac("app", nonce))
-        peer.soTimeout = 30000
-    }
 
     private fun DataOutputStream.sendJson(json: String) {
         val bytes = json.toByteArray()
@@ -46,18 +19,12 @@ internal class WineChannel : Closeable {
         flush()
     }
 
-    fun run(guest: File?, digest: String?, start: (String) -> Unit, frame: (ByteArray) -> Unit) {
-        listener.bind(java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 2)
-        listener.soTimeout = 60000
-        start("${listener.localPort}:${hex(secret)}")
-        val peer = listener.accept()
-        active = peer
-        listener.close()
-        peer.use {
+    fun run(guest: File?, digest: String?, process: Process, frame: (ByteArray) -> Unit) {
+        active = process
+        try {
             if (stopped) return
-            authenticate(peer)
-            val sink = DataOutputStream(peer.getOutputStream().buffered())
-            val source = DataInputStream(peer.getInputStream().buffered())
+            val sink = DataOutputStream(process.outputStream.buffered())
+            val source = DataInputStream(process.inputStream.buffered())
             if (guest == null) sink.sendJson("""{"app":"notepad"}""") else {
                 require(digest != null && digest.matches(Regex("[0-9a-f]{64}")))
                 sink.sendJson("""{"app":"file","length":${guest.length()},"sha256":"$digest"}""")
@@ -76,13 +43,17 @@ internal class WineChannel : Closeable {
                 require(n in 0..(3 * 1024 * 1024))
                 if (n > 0) frame(ByteArray(n).also { source.readFully(it) })
             }
+        } finally {
+            active = null
+            runCatching { process.outputStream.close() }
+            if (!process.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly()
         }
     }
 
     override fun close() {
         stopped = true
-        listener.close()
-        active?.close()
+        val process = active ?: return
+        kotlin.concurrent.thread(isDaemon = true) { process.destroy() }
     }
 
     companion object {

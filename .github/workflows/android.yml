@@ -1,15 +1,33 @@
-name: Android debug APK
+name: Shio offline APK
 on:
   push:
-    branches: [main, runtime-v04]
+    branches: [main, standalone-v05]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/runtime/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wine-ARM64-screens
+          path: frames/*.png
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-arm64
+          path: app/build/standalone/
+          compression-level: 0
+          retention-days: 1
+  package:
+    needs: arm
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,30 +38,48 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platforms;android-35 build-tools;35.0.0"
-      - name: Check sample reproducibility
+      - name: Unit tests and lint
         run: |
           python3 tools/sample.py
           git diff --exit-code -- app/src/main/assets/
           python3 tools/test_bridge.py
-      - name: Test and build
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Shio-v0.4-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-  android-smoke:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 18
-    steps:
-      - uses: actions/checkout@v4
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: "platform-tools"
+          ./gradlew testDebugUnitTest lintDebug
       - uses: actions/download-artifact@v4
         with:
-          name: Shio-v0.4-debug
+          name: runtime-arm64
+          path: app/build/standalone/
+      - name: Build and inspect offline APK
+        run: |
+          ./gradlew assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          apksigner verify "$apk"
+          unzip -t "$apk" assets/runtime/system.zip lib/arm64-v8a/libproot.so lib/arm64-v8a/libloader.so
+          aapt dump permissions "$apk" | tee permissions.txt
+          ! grep -E 'RUN_COMMAND|INTERNET' permissions.txt
+          ls -lh "$apk"
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shio-v0.5-arm64
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          compression-level: 0
+  android-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0 platform-tools"
+      - run: bash tools/runtime/build.sh
+      - run: ./gradlew -Psmoke assembleDebug
       - name: Enable hardware acceleration for this runner
         run: |
           if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
@@ -55,9 +91,10 @@ jobs:
           api-level: 30
           arch: x86_64
           profile: pixel_4
+          disk-size: 6G
           disable-animations: true
           script: |
-            adb install app-debug.apk
+            adb install app/build/outputs/apk/debug/app-debug.apk
             python3 tools/android_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()

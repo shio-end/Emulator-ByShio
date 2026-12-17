@@ -97,6 +97,7 @@ def run(stream):
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         try:
             last = None
+            checking = ident == "notepad"
             while True:
                 command = message(stream)
                 if command['type'] == 'stop':
@@ -104,6 +105,13 @@ def run(stream):
                 if proc.poll() is not None:
                     respond(stream, f'Wine exit {proc.returncode}'.encode(), True)
                     return
+                if checking:
+                    win = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', 'Notepad'],
+                                         capture_output=True, timeout=5)
+                    if win.returncode == 0:
+                        subprocess.run(['xdotool', 'windowfocus', win.stdout.split()[0]], timeout=5)
+                        print('Shio window ready', file=sys.stderr, flush=True)
+                        checking = False
                 event(command)
                 image = ImageGrab.grab(xdisplay=os.environ['DISPLAY'])
                 digest = hashlib.blake2s(image.tobytes()).digest()
@@ -128,7 +136,7 @@ def run(stream):
 
 if __name__ == '__main__':
     # Only the parent app has the other ends of these private pipes.
-    with io.BufferedRWPair(sys.stdin.buffer, sys.stdout.buffer) as stream:
+    with io.BufferedRWPair(sys.stdin.buffer.raw, sys.stdout.buffer) as stream:
         try:
             run(stream)
         except (EOFError, ConnectionError, BrokenPipeError):

@@ -2,16 +2,10 @@ package dev.shio.emulator
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Intent
-import android.content.SharedPreferences
-import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.text.InputFilter
 import android.view.*
 import android.view.ViewGroup.LayoutParams.*
@@ -20,12 +14,10 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 
-class WineActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListener {
+class WineActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
-    private val prefs by lazy { getSharedPreferences(TermuxBridge.PREFS, MODE_PRIVATE) }
-    private var channel: WineChannel? = null
-    private var requested: String? = null
-    private lateinit var status: TextView
+    @Volatile private var channel: WineChannel? = null
+    private lateinit var progress: ProgressBar
     private lateinit var screen: ImageView
     private lateinit var starting: TextView
     private val mint = Color.rgb(135, 236, 212)
@@ -52,90 +44,21 @@ class WineActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
             setOnClickListener { action() }
         }
 
-    private fun LinearLayout.place(v: View) {
-        addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(7) })
-    }
-
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        prefs.registerOnSharedPreferenceChangeListener(this)
-        setup()
-    }
-
-    private fun setup(message: String = "") {
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val page = ScrollView(this).apply { fitsSystemWindows = true }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(28))
-        }
-        page.addView(root, FrameLayout.LayoutParams(minOf(resources.displayMetrics.widthPixels,
-            dp(640)), WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
-        val arm = "arm64-v8a" in Build.SUPPORTED_ABIS
-        with(root) {
-            place(label("Wine 10   /   Box64", 25f, mint))
-            val title = intent.getStringExtra("name") ?: getString(R.string.notepad)
-            place(button(title, true) { confirm(TermuxBridge.RUN) }.apply { isEnabled = arm })
-            status = label(if (arm) message else getString(R.string.wrong_host), 15f, mint)
-            status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            place(status)
-            place(label(getString(R.string.notice), 14f))
-            place(label(getString(R.string.termux_info)).apply { setTextIsSelectable(true) })
-            place(button(getString(R.string.termux_link)) {
-                open(Intent(Intent.ACTION_VIEW, Uri.parse("https://f-droid.org/packages/com.termux/")))
-            })
-            place(button(getString(R.string.open_settings)) {
-                open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            })
-            place(label(getString(R.string.risk), 14f, Color.rgb(255, 206, 151)))
-            place(button(getString(R.string.prepare)) { confirm(TermuxBridge.SETUP) }.apply { isEnabled = arm })
-            place(label(getString(R.string.install_cost), 14f))
-        }
-        setContentView(page)
-        if (arm && message.isEmpty()) installationStatus()
-    }
-
-    private fun open(request: Intent) {
-        try { startActivity(request) }
-        catch (_: android.content.ActivityNotFoundException) { status.setText(R.string.termux_missing) }
-    }
-
-    private fun confirm(mode: String) {
-        val installing = mode == TermuxBridge.SETUP
-        val detail = when {
-            installing -> getString(R.string.install_cost)
-            intent.data != null -> getString(R.string.send_file) + "\n" + intent.getStringExtra("name")
-            else -> getString(R.string.notepad)
-        }
-        AlertDialog.Builder(this).setTitle("Shio  ·  Termux")
-            .setMessage(detail + "\n\n" + getString(R.string.risk))
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.approve) { _, _ ->
-                if (checkSelfPermission(TermuxBridge.PERMISSION) == PackageManager.PERMISSION_GRANTED)
-                    begin(mode)
-                else {
-                    requested = mode
-                    requestPermissions(arrayOf(TermuxBridge.PERMISSION), 40)
-                }
-            }.show()
-    }
-
-    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
-        super.onRequestPermissionsResult(code, permissions, results)
-        val mode = requested ?: return
-        requested = null
-        if (code == 40 && results.firstOrNull() == PackageManager.PERMISSION_GRANTED) begin(mode)
-        else status.setText(R.string.termux_missing)
-    }
-
-    private fun begin(mode: String) {
-        if (mode == TermuxBridge.SETUP) {
-            try {
-                checkNotNull(startService(TermuxBridge.request(this, mode)))
-                status.setText(R.string.installing)
-            } catch (_: Exception) { status.setText(R.string.termux_missing) }
+        if (state != null) {
+            finish() // Never relaunch a guest on process restoration.
             return
         }
+        if (intent.data == null) begin()
+        else AlertDialog.Builder(this).setTitle(intent.getStringExtra("name"))
+            .setMessage(R.string.risk)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .setPositiveButton(R.string.approve) { _, _ -> begin() }.show()
+    }
+
+    private fun begin() {
         val connection = WineChannel()
         channel = connection
         desktop()
@@ -151,15 +74,22 @@ class WineActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                         WineChannel.stage(it, file, uri.toString(), requireNotNull(intent.getStringExtra("profile")))
                     }
                 }
-                connection.run(temp, hash, { ticket ->
+                val root = OfflineRuntime.prepare(this) { percent ->
+                    if (channel !== connection) throw java.io.InterruptedIOException()
                     runOnUiThread {
-                        if (channel === connection && !isDestroyed && !isFinishing) {
-                            try {
-                                checkNotNull(startService(TermuxBridge.request(this, mode, ticket)))
-                            } catch (_: Exception) { stop(getString(R.string.termux_missing)) }
+                        if (channel === connection) {
+                            progress.visibility = View.VISIBLE
+                            progress.progress = percent
+                            starting.text = getString(R.string.installing, percent)
                         }
                     }
-                }) { bytes ->
+                }
+                if (channel !== connection) return@execute
+                runOnUiThread {
+                    progress.visibility = View.GONE
+                    starting.setText(R.string.connecting)
+                }
+                connection.run(temp, hash, OfflineRuntime.start(this, root)) { bytes ->
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                     require(bounds.outWidth == 960 && bounds.outHeight == 540)
@@ -172,8 +102,12 @@ class WineActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
                     }
                 }
                 result = R.string.finished
-            } catch (_: Exception) {
-                // Do not expose guest output, ticket or host paths in user messages.
+            } catch (_: OfflineRuntime.NoSpace) {
+                result = R.string.no_space
+            } catch (_: OfflineRuntime.Missing) {
+                result = R.string.no_runtime
+            } catch (e: Exception) {
+                if (packageName.endsWith(".smoke")) android.util.Log.e("ShioRuntime", "Launch failed", e)
             } finally {
                 connection.close()
                 temp?.delete()
@@ -184,24 +118,11 @@ class WineActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         }
     }
 
-    private fun installationStatus() {
-        if (!prefs.contains("setup.result")) return
-        val code = prefs.getInt("setup.result", -1)
-        status.text = if (code == 0) getString(R.string.ready) else getString(R.string.install_error, code)
-    }
-
-    override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
-        if (key == "setup.result" && channel == null) installationStatus()
-        if (key == "start.result" && channel != null && prefs.contains(key)) {
-            val code = prefs.getInt(key, -1)
-            if (code != 0) stop(getString(R.string.install_error, code))
-        }
-    }
-
     private fun stop(message: String) {
         channel?.close()
         channel = null
-        setup(message)
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        finish()
     }
 
     // Pointer coordinates are part of the guest protocol, unlike an Android button.
@@ -229,7 +150,12 @@ class WineActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
         screen.setOnTouchListener { _, event -> gestures.onTouchEvent(event) }
         panel.addView(screen, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         starting = label(getString(R.string.connecting), 16f, mint)
+        starting.gravity = Gravity.CENTER
         panel.addView(starting, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            visibility = View.GONE
+        }
+        panel.addView(progress, FrameLayout.LayoutParams(MATCH_PARENT, dp(12), Gravity.BOTTOM))
         root.addView(panel, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         val strip = HorizontalScrollView(this)
         val row = LinearLayout(this)
@@ -282,7 +208,6 @@ class WineActivity : Activity(), SharedPreferences.OnSharedPreferenceChangeListe
     }
 
     override fun onDestroy() {
-        prefs.unregisterOnSharedPreferenceChangeListener(this)
         channel?.close()
         channel = null
         worker.shutdownNow()

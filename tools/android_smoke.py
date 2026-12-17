@@ -13,7 +13,7 @@ def adb(*args):
 def screen():
     adb('shell', 'uiautomator', 'dump', '/sdcard/shio-test.xml')
     tree = ET.fromstring(adb('exec-out', 'cat', '/sdcard/shio-test.xml'))
-    return [n for n in tree.iter('node') if n.get('package') == 'dev.shio.emulator']
+    return [n for n in tree.iter('node') if n.get('package') == 'dev.shio.emulator.smoke']
 
 
 def find(text):
@@ -38,7 +38,7 @@ def capture(name):
 
 
 def home():
-    adb('shell', 'am', 'start', '-W', '-S', '-n', 'dev.shio.emulator/.MainActivity')
+    adb('shell', 'am', 'start', '-W', '-S', '-n', 'dev.shio.emulator.smoke/dev.shio.emulator.MainActivity')
     time.sleep(2)
 
 
@@ -46,11 +46,6 @@ home()
 try:
     find('Calc.exe  ·  Integer calculator')
     capture('home')
-    tap('Wine + Box64  ·  Setup and Notepad')
-    find('Wine 10   /   Box64')
-    find('The planned runtime needs an ARM64 Android device.')
-    capture('wine-setup')
-    adb('shell', 'input', 'keyevent', 'BACK')
     tap('Calc.exe  ·  Integer calculator')
     tap('×')
     find('36')
@@ -68,8 +63,30 @@ try:
     tap('Count')
     find('9')
     capture('notes')
+    tap('Close')
+    home()
+    tap('Open Wine Notepad')
+    find('Keyboard')
+    for attempt in range(90):
+        time.sleep(2)
+        logs = adb('logcat', '-d', 'ShioRuntime:D', '*:S')
+        if b'Launch failed' in logs:
+            raise RuntimeError('Wine startup error')
+        if b'Shio window ready' in logs:
+            break
+    else:
+        raise RuntimeError('Wine Notepad did not appear')
+    time.sleep(2)
+    capture('notepad')
+    tap('Keyboard')
+    adb('shell', 'input', 'text', 'ShioOffline')
+    adb('shell', 'input', 'keyevent', 'BACK')
+    tap('Send text')
+    time.sleep(2)
+    capture('notepad-text')
+    print('PASS: offline Wine Notepad running in the Android app')
     print('PASS: Calc.exe 12 x 3 = 36, Notes.exe HelloShio = 9')
 except Exception:
     capture('failure')
-    print(adb('logcat', '-d', 'AndroidRuntime:E', '*:S').decode(errors='replace')[-2500:])
+    print(adb('logcat', '-d', 'AndroidRuntime:E', 'ShioRuntime:D', '*:S').decode(errors='replace')[-5000:])
     raise
