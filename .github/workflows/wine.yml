@@ -12,15 +12,22 @@ permissions:
 jobs:
   wine-arm:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 16
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Check Wine Notepad and a selected EXE through Box64
+      - name: Prepare an ARM64 test userland
         run: |
           mkdir -p frames
-          docker run --rm -v "$PWD:/src:ro" -v "$PWD/frames:/frames" -w /frames debian:trixie \
-            bash -ec 'bash /src/app/src/main/assets/runtime/install.sh
-              xvfb-run -a -s "-screen 0 960x540x24 -nolisten tcp" python3 /src/tools/wine_smoke.py /opt/wine-10.0-amd64-wow64/lib/wine/x86_64-windows/notepad.exe'
+          docker run --init -d --name shio-test -v "$PWD:/src:ro" -v "$PWD/frames:/frames" -w /frames debian:trixie sleep 700
+      - name: Install and verify pinned runtimes
+        run: docker exec shio-test timeout -k 10 240 bash /src/app/src/main/assets/runtime/install.sh
+      - name: Test both Wine Notepad entry points
+        run: |
+          docker exec shio-test timeout -k 10 320 xvfb-run -a -s "-screen 0 960x540x24 -nolisten tcp" \
+            python3 -u /src/tools/wine_smoke.py /opt/wine-10.0-amd64-wow64/lib/wine/x86_64-windows/notepad.exe
+      - name: Collect runtime diagnostics
+        if: failure()
+        run: docker top shio-test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
