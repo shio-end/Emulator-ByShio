@@ -1,0 +1,9 @@
+<resources>
+    <style name="Shio" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#0E1018</item>
+        <item name="android:statusBarColor">#0E1018</item>
+        <item name="android:navigationBarColor">#0E1018</item>
+        <item name="android:colorAccent">#AC9AFF</item>
+    </style>
+</resources>

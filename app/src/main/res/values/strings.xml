@@ -1,0 +1,28 @@
+<resources>
+    <string name="title">Windows files</string>
+    <string name="detail">Check an EXE and see which runtime it needs. Windows apps and games cannot run in this build.</string>
+    <string name="pick">Choose .exe file</string>
+    <string name="demo">Try the CPU demo</string>
+    <string name="device">This device</string>
+    <string name="cpu">CPU architecture</string>
+    <string name="ram">System RAM</string>
+    <string name="none">Unavailable</string>
+    <string name="result">File analysis</string>
+    <string name="profile">Suggested settings only</string>
+    <string name="target">FPS limit</string>
+    <string name="runtime">Runtime</string>
+    <string name="graphics">Graphics</string>
+    <string name="need">Requires Vulkan</string>
+    <string name="pending">Wine and Box64 are not installed. This file was inspected only.</string>
+    <string name="wrong_host">The planned runtime needs an ARM64 Android device.</string>
+    <string name="bad">Cannot read this file. Choose a supported Windows PE executable. Only the first 4 MiB are checked.</string>
+    <string name="experiment">Test entry point</string>
+    <string name="limited">The experimental CPU supports a few register instructions only. It has no access to Android or Windows APIs.</string>
+    <string name="done">EAX = %1$d  ·  Instructions  %2$d</string>
+    <string name="sum">Sum of 1 through 10  ·  expected 55</string>
+    <string name="stop">Stopped at byte %1$d · %2$s</string>
+    <string name="busy">Checking file…</string>
+    <string name="privacy">Offline  ·  Files stay on this device</string>
+    <string name="recent">Last analysis</string>
+    <string name="clear">Clear history</string>
+</resources>

@@ -1,0 +1,28 @@
+<resources>
+    <string name="title">ไฟล์ Windows</string>
+    <string name="detail">ตรวจสอบว่าไฟล์ EXE ต้องใช้ระบบใด รุ่นนี้ยังเปิดโปรแกรมและเกม Windows ทั่วไปไม่ได้</string>
+    <string name="pick">เลือกไฟล์ .exe</string>
+    <string name="demo">ลองทดสอบ CPU</string>
+    <string name="device">อุปกรณ์ของคุณ</string>
+    <string name="cpu">สถาปัตยกรรม CPU</string>
+    <string name="ram">หน่วยความจำระบบ</string>
+    <string name="none">ไม่พบข้อมูล</string>
+    <string name="result">ผลวิเคราะห์ไฟล์</string>
+    <string name="profile">ค่าที่แนะนำเท่านั้น</string>
+    <string name="target">จำกัดเฟรมเรต</string>
+    <string name="runtime">ระบบที่ต้องใช้</string>
+    <string name="graphics">กราฟิก</string>
+    <string name="need">ต้องใช้ Vulkan</string>
+    <string name="pending">ยังไม่ได้ติดตั้ง Wine และ Box64 รุ่นนี้ตรวจสอบไฟล์ได้เท่านั้น</string>
+    <string name="wrong_host">ระบบที่วางแผนไว้ต้องใช้ Android รุ่น ARM64</string>
+    <string name="bad">อ่านไฟล์ไม่ได้ กรุณาเลือกโปรแกรม Windows รูปแบบ PE ที่รองรับ ระบบตรวจเฉพาะ 4 MiB แรก</string>
+    <string name="experiment">ทดลองอ่านคำสั่งแรก</string>
+    <string name="limited">CPU รุ่นทดลองรองรับคำสั่งในรีจิสเตอร์บางส่วนเท่านั้น ไม่มีการเรียกใช้ระบบ Android หรือ Windows</string>
+    <string name="done">EAX = %1$d  ·  %2$d คำสั่ง</string>
+    <string name="sum">ผลบวก 1 ถึง 10  ·  ค่าที่คาดไว้ 55</string>
+    <string name="stop">หยุดที่ไบต์ %1$d · %2$s</string>
+    <string name="busy">กำลังตรวจสอบไฟล์…</string>
+    <string name="privacy">ออฟไลน์  ·  ไฟล์อยู่ในเครื่องของคุณ</string>
+    <string name="recent">ผลวิเคราะห์ล่าสุด</string>
+    <string name="clear">ล้างประวัติ</string>
+</resources>
