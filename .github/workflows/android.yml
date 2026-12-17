@@ -29,6 +29,39 @@ jobs:
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Shio-v0.2-debug
+          name: Shio-v0.3-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+  android-smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+      - uses: actions/download-artifact@v4
+        with:
+          name: Shio-v0.3-debug
+      - name: Enable hardware acceleration for this runner
+        run: |
+          if [ -e /dev/kvm ] && [ ! -w /dev/kvm ]; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          profile: pixel_4
+          disable-animations: true
+          script: |
+            adb install app-debug.apk
+            python3 tools/android_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Shio-Android-screens
+          path: screens/*.png
+          if-no-files-found: ignore

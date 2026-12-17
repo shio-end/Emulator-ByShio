@@ -1,5 +1,4 @@
 <resources>
-    <string name="title">ไฟล์ Windows</string>
     <string name="pick">เลือกไฟล์ .exe</string>
     <string name="demo">ลองทดสอบ CPU</string>
     <string name="device">อุปกรณ์ของคุณ</string>
@@ -22,8 +21,6 @@
     <string name="privacy">ออฟไลน์  ·  ไฟล์อยู่ในเครื่องของคุณ</string>
     <string name="recent">ผลวิเคราะห์ล่าสุด</string>
     <string name="clear">ล้างประวัติ</string>
-    <string name="detail">เลือก EXE เพื่อเตรียมโปรไฟล์ รุ่นนี้รันได้เฉพาะตัวอย่างคำสั่ง CPU ยังเปิดเกม Windows ไม่ได้</string>
-    <string name="pending">ต้องใช้ Wine และ Box64 ภายนอก รุ่นนี้ยังเปิดโปรแกรม Windows บน Android ไม่ได้</string>
     <string name="profile">ค่าที่แนะนำ</string>
     <string name="available">RAM ว่าง</string>
     <string name="battery">อุณหภูมิแบตเตอรี่</string>
@@ -49,4 +46,20 @@
     <string name="thermal_names">ปกติ|อุ่น|ร้อนปานกลาง|ร้อนมาก|วิกฤต|ฉุกเฉิน|ระบบกำลังปิดเครื่อง</string>
     <string name="summary">Auto  ·  %1$s  ·  %2$s  ·  %3$d FPS</string>
     <string name="gib">%1$.1f GiB</string>
+    <string name="title">โปรแกรม Windows</string>
+    <string name="detail">เปิดโปรแกรม x64 ที่ให้มาได้ออฟไลน์ ไฟล์อื่นต้องใช้คำสั่งและ API ที่รองรับ ยังเปิดเกมไม่ได้</string>
+    <string name="pending">โปรแกรมทั่วไปยังต้องใช้ Wine ภายนอก Shio รองรับหน้าต่าง Win32 บางรูปแบบเท่านั้น</string>
+    <string name="notes">Notes.exe  ·  สมุดจด</string>
+    <string name="calc">Calc.exe  ·  เครื่องคิดเลขจำนวนเต็ม</string>
+    <string name="try_exe">เปิดด้วย Shio</string>
+    <string name="unsupported">Shio ยังเปิดไฟล์นี้ไม่ได้ รูปแบบ PE, API หรือคำสั่ง CPU อยู่นอกขอบเขตที่รองรับ</string>
+    <string name="load_text">เปิด TXT</string>
+    <string name="save_text">บันทึก TXT</string>
+    <string name="file_error">อ่านหรือบันทึกไม่ได้ โปรดใช้ไฟล์ข้อความ UTF-8 ไม่เกิน 32,767 หน่วย UTF-16</string>
+    <string name="file_saved">บันทึกข้อความแล้ว</string>
+    <string name="discard">ทิ้งข้อความที่ยังไม่ได้บันทึกหรือไม่</string>
+    <string name="discard_yes">ทิ้งข้อความ</string>
+    <string name="finish_app">ออก</string>
+    <string name="private_warning">ไฟล์ EXE ภายนอก · อย่ากรอกรหัสผ่านหรือข้อมูลส่วนตัว</string>
+    <string name="complete">โปรแกรมจบการทำงานด้วยรหัส %1$d</string>
 </resources>

@@ -8,7 +8,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /** Private host metadata and reserved runtime directories. No Wine files are initialized here. */
-class Workspace private constructor(val dir: File, val name: String, val image: PeImage) {
+class Workspace private constructor(val dir: File, val name: String, val image: PeImage,
+                                    val windowsFile: ByteArray?) {
     val id get() = dir.name
     val badge get() = id.take(8)
     private val record get() = File(dir, "profile.properties")
@@ -33,7 +34,7 @@ class Workspace private constructor(val dir: File, val name: String, val image: 
         }
         val tmp = File.createTempFile("profile", ".tmp", dir)
         try {
-            tmp.outputStream().use { props.store(it, "Shio 0.2") }
+            tmp.outputStream().use { props.store(it, "Shio 0.3") }
             check(tmp.renameTo(record))
             override = selected
         } finally {
@@ -69,7 +70,10 @@ class Workspace private constructor(val dir: File, val name: String, val image: 
                 val child = File(dir, part)
                 check(child.isDirectory || child.mkdirs() || child.isDirectory)
             }
-            val ws = Workspace(dir, name, image)
+            val ws = Workspace(dir, name, image, bytes.takeIf {
+                it.size <= WinImage.MAX_FILE && image.machine == Machine.X64 &&
+                    "user32.dll" in image.libraries
+            })
             if (ws.record.isFile) {
                 val props = Properties().apply { ws.record.inputStream().use { load(it) } }
                 ws.override = Mode.entries.find { it.name == props.getProperty("preference") }

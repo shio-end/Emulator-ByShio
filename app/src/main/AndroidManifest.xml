@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/backup" android:label="Shio" android:icon="@drawable/mark"
         android:theme="@style/Shio">
+        <activity android:name=".WindowActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

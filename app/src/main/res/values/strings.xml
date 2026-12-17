@@ -1,5 +1,4 @@
 <resources>
-    <string name="title">Windows files</string>
     <string name="pick">Choose .exe file</string>
     <string name="demo">Try the CPU demo</string>
     <string name="device">This device</string>
@@ -22,8 +21,6 @@
     <string name="privacy">Offline  ·  Files stay on this device</string>
     <string name="recent">Last analysis</string>
     <string name="clear">Clear history</string>
-    <string name="detail">Choose an EXE to prepare a profile. This build runs small CPU demos only.</string>
-    <string name="pending">Wine and Box64 are external. The APK cannot start Windows applications.</string>
     <string name="profile">Recommended settings</string>
     <string name="available">RAM available</string>
     <string name="battery">Battery temperature</string>
@@ -49,4 +46,20 @@
     <string name="thermal_names">Normal|Light|Moderate|Severe|Critical|Emergency|Shutdown</string>
     <string name="summary">Auto  ·  %1$s  ·  %2$s  ·  %3$d FPS</string>
     <string name="gib">%1$.1f GiB</string>
+    <string name="title">Windows apps</string>
+    <string name="detail">Run the included x64 apps offline. Other EXEs need compatible instructions and APIs. Games are not supported.</string>
+    <string name="pending">General applications need an external Wine runtime. Shio supports a small subset of Win32 dialogs.</string>
+    <string name="notes">Notes.exe  ·  Text editor</string>
+    <string name="calc">Calc.exe  ·  Integer calculator</string>
+    <string name="try_exe">Run in Shio</string>
+    <string name="unsupported">Shio cannot run this EXE. It needs a different PE format, API or CPU instruction.</string>
+    <string name="load_text">Open TXT</string>
+    <string name="save_text">Save as TXT</string>
+    <string name="file_error">Cannot read or write this file. Use UTF-8 text up to 32,767 UTF-16 units.</string>
+    <string name="file_saved">Text saved</string>
+    <string name="discard">Discard unsaved edits?</string>
+    <string name="discard_yes">Discard</string>
+    <string name="finish_app">Exit</string>
+    <string name="private_warning">External EXE · Do not enter passwords or personal details.</string>
+    <string name="complete">Program exited with code %1$d</string>
 </resources>

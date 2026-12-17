@@ -114,7 +114,7 @@ class MainActivity : Activity() {
                 place(ImageView(this@MainActivity).apply { setImageResource(R.drawable.mark) },
                     width = dp(36), height = dp(36))
                 label("  Shio", 25, bold = true, weight = 1f)
-                label("0.2   ALPHA", 12, mint, bold = true)
+                label("0.3   ALPHA", 12, mint, bold = true)
             }
             group(20, color = "#232039").apply {
                 group(horizontal = true).apply {
@@ -124,7 +124,9 @@ class MainActivity : Activity() {
                 }
                 autoLine = label("", 15, mint, 4, true)
                 label(getString(R.string.detail), 15, "#D3CFE9", 6)
-                pick = action(R.string.pick, true) {
+                action(R.string.notes, true) { launch("Notes.exe") }
+                action(R.string.calc) { launch("Calc.exe") }
+                pick = action(R.string.pick) {
                     val request = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/*"
@@ -291,6 +293,11 @@ class MainActivity : Activity() {
         report.label(getString(R.string.bad), 15, "#FFB6AA", 14)
     }
 
+    private fun launch(name: String, bytes: ByteArray? = null) {
+        startActivity(Intent(this, WindowActivity::class.java)
+            .putExtra("name", name).putExtra("image", bytes))
+    }
+
     private fun analyze(uri: Uri?) {
         current = null
         example = uri == null
@@ -364,6 +371,9 @@ class MainActivity : Activity() {
             label(getString(R.string.result), 13, mint)
             label(name, 19, top = 4, bold = true)
             label(image.machine.label + "   /   RVA 0x" + image.entryRva.toString(16), 13, dim, 4)
+            ws.windowsFile?.let { bytes ->
+                action(R.string.try_exe, true) { launch(ws.name, bytes) }
+            }
             if (example) label(getString(R.string.sum), top = 12)
             image.sampleCode?.let { code ->
                 val output = label("", 17, mint, 8, true)
