@@ -5,11 +5,24 @@ import java.security.MessageDigest
 import java.util.concurrent.ArrayBlockingQueue
 
 /** The guest uses a private pair of pipes. No networking, ports or external apps. */
-internal class WineChannel : Closeable {
+internal class WineChannel(
+    private val demo: Boolean = false,
+    private val libraryRequest: String? = null,
+    private val gameDelay: Long = 33
+) : Closeable {
+    private val game = demo || libraryRequest != null
     private val events = ArrayBlockingQueue<String>(32)
     @Volatile private var active: Process? = null
     @Volatile private var stopped = false
     fun input(event: String) = events.offer(event)
+
+    // Each pad event is a complete state. Never discard a release on a congested pipe.
+    fun pad(snapshot: String) {
+        if (!events.offer(snapshot)) {
+            events.clear()
+            events.offer(snapshot)
+        }
+    }
 
     private fun DataOutputStream.sendJson(json: String) {
         val bytes = json.toByteArray()
@@ -25,15 +38,19 @@ internal class WineChannel : Closeable {
             if (stopped) return
             val sink = DataOutputStream(process.outputStream.buffered())
             val source = DataInputStream(process.inputStream.buffered())
-            if (guest == null) sink.sendJson("""{"app":"notepad"}""") else {
+            if (libraryRequest != null) sink.sendJson(libraryRequest)
+            else if (guest == null) sink.sendJson("""{"app":"notepad"}""") else {
                 require(digest != null && digest.matches(Regex("[0-9a-f]{64}")))
-                sink.sendJson("""{"app":"file","length":${guest.length()},"sha256":"$digest"}""")
+                sink.sendJson("""{"app":"file","game":$demo,"demo":$demo,"length":${guest.length()},"sha256":"$digest"}""")
                 guest.inputStream().use { it.copyTo(sink) }
                 sink.flush()
             }
+            var next = System.nanoTime()
             while (!stopped) {
-                sink.sendJson(events.poll(135, java.util.concurrent.TimeUnit.MILLISECONDS)
-                    ?: """{"type":"poll"}""")
+                val wait = if (game) (next - System.nanoTime()).coerceAtLeast(0L) else 135_000_000L
+                val event = events.poll(wait, java.util.concurrent.TimeUnit.NANOSECONDS)
+                next = System.nanoTime() + gameDelay * 1_000_000L
+                sink.sendJson(event ?: """{"type":"poll"}""")
                 val n = source.readInt()
                 if (n in -512..-1) {
                     val reason = ByteArray(-n).also { source.readFully(it) }.decodeToString()

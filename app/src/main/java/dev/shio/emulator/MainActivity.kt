@@ -24,6 +24,9 @@ class MainActivity : Activity() {
     private lateinit var page: ScrollView
     private lateinit var report: LinearLayout
     private lateinit var pick: Button
+    private val games by lazy { GameStore(noBackupFilesDir) }
+    private lateinit var shelf: LinearLayout
+    private lateinit var addGame: Button
     private lateinit var demo: Button
     private val library by lazy { File(noBackupFilesDir, "programs") }
     private lateinit var device: Device
@@ -115,7 +118,7 @@ class MainActivity : Activity() {
                 place(ImageView(this@MainActivity).apply { setImageResource(R.drawable.mark) },
                     width = dp(36), height = dp(36))
                 label("  Shio", 25, bold = true, weight = 1f)
-                label("0.5   ALPHA", 12, mint, bold = true)
+                label("0.6   ALPHA", 12, mint, bold = true)
             }
             group(20, color = "#232039").apply {
                 group(horizontal = true).apply {
@@ -125,7 +128,19 @@ class MainActivity : Activity() {
                 }
                 autoLine = label("", 15, mint, 4, true)
                 label(getString(R.string.detail), 15, "#D3CFE9", 6)
-                pick = action(R.string.pick, true) {
+                action(R.string.relay, true) {
+                    startActivity(Intent(this@MainActivity, WineActivity::class.java)
+                        .putExtra("demo", true).putExtra("name", "Night Relay"))
+                }
+                addGame = action(R.string.add_game) {
+                    try {
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 3)
+                    } catch (_: android.content.ActivityNotFoundException) { toast(R.string.game_error) }
+                }
+                shelf = group()
+                refreshGames()
+                pick = action(R.string.pick) {
                     val request = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
                         type = "*/*"
@@ -258,6 +273,78 @@ class MainActivity : Activity() {
 
     private fun toast(id: Int) = Toast.makeText(this, id, Toast.LENGTH_SHORT).show()
 
+    private fun refreshGames() {
+        worker.execute {
+            val entries = games.list()
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                shelf.removeAllViews()
+                for (install in entries) shelf.group(6, true).apply {
+                    val play = action(R.string.approve) { chooseGame(install) }
+                    play.text = "▶  " + install.label
+                    play.layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+                    val remove = action(R.string.delete) {
+                        AlertDialog.Builder(this@MainActivity).setTitle(install.label)
+                            .setMessage(R.string.game_remove)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .setPositiveButton(R.string.delete) { _, _ ->
+                                worker.execute {
+                                    val ok = runCatching { games.remove(install.id) }.isSuccess
+                                    runOnUiThread {
+                                        if (!isDestroyed && !isFinishing) {
+                                            if (!ok) toast(R.string.storage)
+                                            refreshGames()
+                                        }
+                                    }
+                                }
+                            }.show()
+                    }
+                    remove.text = "×"
+                    remove.contentDescription = getString(R.string.delete) + " " + install.label
+                    remove.layoutParams = LinearLayout.LayoutParams(dp(48), dp(50)).apply { leftMargin = dp(6) }
+                }
+            }
+        }
+    }
+
+    private fun chooseGame(install: GameStore.Install) {
+        fun launchFile(path: String) {
+            startActivity(Intent(this, WineActivity::class.java).putExtra("gameId", install.id)
+                .putExtra("entry", path).putExtra("name", path.substringAfterLast('/')))
+        }
+        if (install.choices.size == 1) launchFile(install.choices.single())
+        else AlertDialog.Builder(this).setTitle(R.string.game_file)
+            .setItems(install.choices.toTypedArray()) { _, index -> launchFile(install.choices[index]) }.show()
+    }
+
+    private fun importGame(uri: Uri) {
+        addGame.isEnabled = false
+        addGame.text = getString(R.string.import_game, 0L)
+        worker.execute {
+            val entry = runCatching {
+                val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Game"
+                requireNotNull(contentResolver.openInputStream(uri)).use { stream ->
+                    games.add(stream, name) { mib ->
+                        runOnUiThread { addGame.text = getString(R.string.import_game, mib) }
+                    }
+                }
+            }.getOrNull()
+            runOnUiThread {
+                if (isDestroyed || isFinishing) return@runOnUiThread
+                addGame.isEnabled = true
+                addGame.setText(R.string.add_game)
+                if (entry == null) {
+                    AlertDialog.Builder(this).setMessage(R.string.game_error)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                } else {
+                    refreshGames()
+                    chooseGame(entry)
+                }
+            }
+        }
+    }
+
     private fun export(ws: Workspace) {
         exporting = ws to ws.mode(device, health)
         val request = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -273,6 +360,7 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data?.takeIf { it.scheme == "content" && resultCode == RESULT_OK }
         if (requestCode == 1 && uri != null) analyze(uri)
+        if (requestCode == 3 && uri != null) importGame(uri)
         if (requestCode == 2) {
             val (ws, mode) = exporting ?: return
             exporting = null
@@ -374,7 +462,7 @@ class MainActivity : Activity() {
             label(getString(R.string.result), 13, mint)
             label(name, 19, top = 4, bold = true)
             label(image.machine.label + "   /   RVA 0x" + image.entryRva.toString(16), 13, dim, 4)
-            if (!example && image.machine == Machine.X64 && ws.source.startsWith("content://")) {
+            if (!example && image.machine != Machine.ARM64 && ws.source.startsWith("content://")) {
                 action(R.string.with_wine, true) {
                     startActivity(Intent(this@MainActivity, WineActivity::class.java)
                         .setData(Uri.parse(ws.source)).putExtra("profile", ws.id)

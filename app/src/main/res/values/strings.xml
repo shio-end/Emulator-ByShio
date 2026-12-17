@@ -45,7 +45,7 @@
     <string name="thermal_names">Normal|Light|Moderate|Severe|Critical|Emergency|Shutdown</string>
     <string name="summary">Auto  ·  %1$s  ·  %2$s  ·  %3$d FPS</string>
     <string name="gib">%1$.1f GiB</string>
-    <string name="title">Windows apps</string>
+    <string name="title">Windows games</string>
     <string name="notes">Notes.exe  ·  Text editor</string>
     <string name="calc">Calc.exe  ·  Integer calculator</string>
     <string name="try_exe">Run in Shio</string>
@@ -59,12 +59,12 @@
     <string name="finish_app">Exit</string>
     <string name="private_warning">External EXE · Do not enter passwords or personal details.</string>
     <string name="complete">Program exited with code %1$d</string>
-    <string name="detail">Choose a trusted x64 EXE or try Notepad. Shio unpacks Wine once, offline. Allow 3 GB free. Games are not supported yet.</string>
+    <string name="detail">Try DirectX 9 with Night Relay. Software graphics for light games. Allow 3 GB free plus your game files.</string>
     <string name="privacy">Shio  ·  Offline on this device</string>
-    <string name="pending">Wine is built in for single-file x64 programs up to 128 MiB.</string>
+    <string name="pending">Use Add game for on-screen controls and companion files.</string>
     <string name="wine">Open Wine Notepad</string>
     <string name="with_wine">Open in Shio  ·  Wine</string>
-    <string name="risk">Open this file with Wine on your device? Use only trusted programs. They may read or change data inside Shio. Single x64 files up to 128 MiB only.</string>
+    <string name="risk">Only open trusted Windows files. They can access data in Shio. Single EXE up to 128 MiB.</string>
     <string name="approve">Open</string>
     <string name="installing">Preparing Wine  ·  %1$d%%</string>
     <string name="connecting">Starting Wine… First launch may take a few minutes.</string>
@@ -75,4 +75,12 @@
     <string name="input_text">Send text</string>
     <string name="keyboard">Keyboard</string>
     <string name="finished">Wine session ended</string>
+    <string name="relay">Play Night Relay  ·  DirectX 9</string>
+    <string name="relay_hint">SPACE starts or shields  ·  Enter pauses</string>
+    <string name="add_game">Add game  ·  EXE or ZIP</string>
+    <string name="import_game">Importing  ·  %1$d MiB</string>
+    <string name="game_error">Could not import. Choose an x86 or x64 Windows EXE or a ZIP with game files. Limit 1 GiB unpacked. Check free space.</string>
+    <string name="game_remove">Delete the game copy, Wine settings and local saves? The original file is kept.</string>
+    <string name="game_file">Select the game executable</string>
+    <string name="game_risk">Only play games you trust. Game files can access or modify data inside Shio. DirectX 9 is experimental.</string>
 </resources>

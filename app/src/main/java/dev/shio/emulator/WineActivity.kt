@@ -20,6 +20,10 @@ class WineActivity : Activity() {
     private lateinit var progress: ProgressBar
     private lateinit var screen: ImageView
     private lateinit var starting: TextView
+    private val demo by lazy { intent.getBooleanExtra("demo", false) }
+    private val gameId by lazy { intent.getStringExtra("gameId") }
+    private val game get() = demo || gameId != null
+    private var controls: GamePad? = null
     private val mint = Color.rgb(135, 236, 212)
     private val ink = Color.rgb(15, 16, 28)
     private fun dp(n: Int) = (resources.displayMetrics.density * n).toInt()
@@ -50,23 +54,35 @@ class WineActivity : Activity() {
             finish() // Never relaunch a guest on process restoration.
             return
         }
-        if (intent.data == null) begin()
+        if (intent.data == null && gameId == null) begin()
         else AlertDialog.Builder(this).setTitle(intent.getStringExtra("name"))
-            .setMessage(R.string.risk)
+            .setMessage(if (game) R.string.game_risk else R.string.risk)
             .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
             .setOnCancelListener { finish() }
             .setPositiveButton(R.string.approve) { _, _ -> begin() }.show()
     }
 
     private fun begin() {
-        val connection = WineChannel()
+        val entry = intent.getStringExtra("entry")
+        val request = gameId?.let { JSONObject().put("app", "library").put("id", it)
+            .put("path", entry).toString() }
+        val delay = if (game && DeviceProbe.device(this).auto(DeviceProbe.health(this)) == Mode.ECO) 50L else 33L
+        val connection = WineChannel(demo, request, delay)
         channel = connection
         desktop()
         worker.execute {
             var temp: File? = null
             var result = R.string.wine_error
             try {
-                val hash = intent.data?.let { uri ->
+                val gameDir = gameId?.let { GameStore(noBackupFilesDir).folder(it, requireNotNull(entry)) }
+                val hash = if (demo) {
+                    val file = File.createTempFile("relay-", ".exe", cacheDir)
+                    temp = file
+                    val bytes = assets.open("Relay.exe").use { it.readBytes() }
+                    file.writeBytes(bytes)
+                    java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+                        .joinToString("") { "%02x".format(it) }
+                } else intent.data?.let { uri ->
                     require(uri.scheme == "content")
                     val file = File.createTempFile("guest-", ".bin", cacheDir)
                     temp = file
@@ -89,7 +105,7 @@ class WineActivity : Activity() {
                     progress.visibility = View.GONE
                     starting.setText(R.string.connecting)
                 }
-                connection.run(temp, hash, OfflineRuntime.start(this, root)) { bytes ->
+                connection.run(temp, hash, OfflineRuntime.start(this, root, gameDir)) { bytes ->
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                     require(bounds.outWidth == 960 && bounds.outHeight == 540)
@@ -180,7 +196,11 @@ class WineActivity : Activity() {
             "Left", "Right", "Up", "Down")) tool(key) {
             channel?.input(JSONObject().put("type", "key").put("key", key).toString())
         }
-        root.addView(strip)
+        if (game) {
+            controls = GamePad(this, demo, { state -> channel?.pad(state) },
+                { confirmStop() }, { typeText() })
+            root.addView(controls, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        } else root.addView(strip)
         setContentView(root)
     }
 
@@ -195,6 +215,7 @@ class WineActivity : Activity() {
     }
 
     private fun typeText() {
+        controls?.release()
         val field = EditText(this).apply {
             filters = arrayOf(InputFilter.LengthFilter(512))
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
@@ -206,7 +227,18 @@ class WineActivity : Activity() {
             }.show()
     }
 
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (controls?.hardware(event) == true) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onPause() {
+        controls?.release()
+        super.onPause()
+    }
+
     private fun confirmStop() {
+        controls?.release()
         AlertDialog.Builder(this).setMessage(R.string.stop_wine)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.finish_app) { _, _ -> stop(getString(R.string.finished)) }.show()

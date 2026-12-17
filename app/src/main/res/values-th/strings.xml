@@ -45,7 +45,7 @@
     <string name="thermal_names">ปกติ|อุ่น|ร้อนปานกลาง|ร้อนมาก|วิกฤต|ฉุกเฉิน|ระบบกำลังปิดเครื่อง</string>
     <string name="summary">Auto  ·  %1$s  ·  %2$s  ·  %3$d FPS</string>
     <string name="gib">%1$.1f GiB</string>
-    <string name="title">โปรแกรม Windows</string>
+    <string name="title">เกม Windows</string>
     <string name="notes">Notes.exe  ·  สมุดจด</string>
     <string name="calc">Calc.exe  ·  เครื่องคิดเลขจำนวนเต็ม</string>
     <string name="try_exe">เปิดด้วย Shio</string>
@@ -59,12 +59,12 @@
     <string name="finish_app">ออก</string>
     <string name="private_warning">ไฟล์ EXE ภายนอก · อย่ากรอกรหัสผ่านหรือข้อมูลส่วนตัว</string>
     <string name="complete">โปรแกรมจบการทำงานด้วยรหัส %1$d</string>
-    <string name="detail">เลือกไฟล์ x64 ที่เชื่อถือได้ หรือลองเปิด Notepad แอปจะเตรียม Wine อัตโนมัติครั้งแรกแบบออฟไลน์ แนะนำพื้นที่ว่าง 3 GB ยังไม่รองรับเกม</string>
+    <string name="detail">ลองเล่นเกม 3D แบบ DirectX 9 ด้วย Night Relay ใช้ CPU วาดภาพ เหมาะกับเกมเบา ๆ เผื่อพื้นที่ 3 GB และขนาดเกม</string>
     <string name="privacy">Shio  ·  ทำงานออฟไลน์ในเครื่อง</string>
-    <string name="pending">Wine ในตัวรองรับโปรแกรม x64 แบบไฟล์เดียวขนาดไม่เกิน 128 MiB</string>
+    <string name="pending">เลือก เพิ่มเกม เพื่อใช้ปุ่มควบคุมบนจอและไฟล์ข้อมูลประกอบเกม</string>
     <string name="wine">เปิด Wine Notepad</string>
     <string name="with_wine">เปิดใน Shio ด้วย Wine</string>
-    <string name="risk">เปิดไฟล์นี้ด้วย Wine บนเครื่องหรือไม่ ใช้เฉพาะโปรแกรมที่เชื่อถือได้ โปรแกรมอาจอ่านหรือแก้ไขข้อมูลใน Shio ได้ รองรับไฟล์เดี่ยว x64 ไม่เกิน 128 MiB</string>
+    <string name="risk">เปิดเฉพาะโปรแกรมที่เชื่อถือได้ โปรแกรมอาจเข้าถึงข้อมูลภายใน Shio ได้ รองรับไฟล์เดี่ยวไม่เกิน 128 MiB</string>
     <string name="approve">เปิด</string>
     <string name="installing">กำลังเตรียม Wine  ·  %1$d%%</string>
     <string name="connecting">กำลังเปิด Wine… ครั้งแรกอาจใช้เวลาหลายนาที</string>
@@ -75,4 +75,12 @@
     <string name="input_text">ส่งข้อความ</string>
     <string name="keyboard">แป้นพิมพ์</string>
     <string name="finished">จบการทำงานของ Wine แล้ว</string>
+    <string name="relay">เล่น Night Relay  ·  DirectX 9</string>
+    <string name="relay_hint">SPACE เริ่มเกมหรือใช้โล่  ·  Enter หยุดชั่วคราว</string>
+    <string name="add_game">เพิ่มเกม  ·  EXE หรือ ZIP</string>
+    <string name="import_game">กำลังนำเข้า  ·  %1$d MiB</string>
+    <string name="game_error">นำเข้าไม่ได้ เลือกไฟล์ EXE ของ Windows x86 หรือ x64 หรือ ZIP ที่รวมไฟล์เกม ขนาดหลังแตกไม่เกิน 1 GiB กรุณาตรวจสอบพื้นที่ว่าง</string>
+    <string name="game_remove">ลบสำเนาเกม การตั้งค่า Wine และเซฟใน Shio หรือไม่ ไฟล์ต้นฉบับยังอยู่</string>
+    <string name="game_file">เลือกไฟล์เริ่มเกม</string>
+    <string name="game_risk">เล่นเฉพาะเกมที่เชื่อถือได้ ไฟล์เกมอาจอ่านหรือแก้ไขข้อมูลภายใน Shio ได้ การรองรับ DirectX 9 ยังอยู่ในขั้นทดลอง</string>
 </resources>

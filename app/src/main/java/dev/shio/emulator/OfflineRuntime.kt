@@ -102,15 +102,19 @@ internal object OfflineRuntime {
         return root
     }
 
-    fun start(context: Context, root: File): Process {
+    fun start(context: Context, root: File, game: File? = null): Process {
         val lib = File(context.applicationInfo.nativeLibraryDir)
         val home = File(context.noBackupFilesDir, "wine-home").apply { mkdirs() }
         val shm = File(root, "tmp/shm").apply { mkdirs() }
         val script = context.assets.open("runtime/desktop.py").bufferedReader().use { it.readText() }
+        val mount = if (game == null) emptyArray() else {
+            File(root, "game").mkdirs()
+            arrayOf("-b", "${game.path}:/game")
+        }
         val builder = ProcessBuilder(
             File(lib, "libproot.so").absolutePath, "--kill-on-exit", "--sysvipc", "--link2symlink",
             "-0", "-k", "6.1.0", "-r", root.path, "-b", "/dev", "-b", "${shm.path}:/dev/shm", "-b", "/proc", "-b", "/sys",
-            "-b", "${home.path}:/root", "-w", "/root", "/usr/bin/env", "-i",
+            "-b", "${home.path}:/root", *mount, "-w", "/root", "/usr/bin/env", "-i",
             "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "TMPDIR=/tmp",
             "USER=root", "TZ=UTC", "WINELOADERNOEXEC=1",
             if (context.packageName.endsWith(".smoke")) "SHIO_TRACE=1" else "SHIO_TRACE=0", "PYTHONDONTWRITEBYTECODE=1",

@@ -42,8 +42,55 @@ def home():
     time.sleep(2)
 
 
+def game_status(title):
+    deadline = time.monotonic() + 240
+    while time.monotonic() < deadline:
+        logs = adb('logcat', '-d', 'ShioRuntime:D', '*:S')
+        if b'Launch failed' in logs:
+            raise RuntimeError('Direct3D launch failed')
+        if title.encode() in logs:
+            print('PASS:', title, flush=True)
+            return
+        time.sleep(.6)
+    raise RuntimeError('No game state ' + title)
+
+
+def game():
+    tap('Play Night Relay  ·  DirectX 9')
+    find('SPACE')
+    buttons = {}
+    for node in screen():
+        x, y, r, b = map(int, re.findall(r'\d+', node.get('bounds')))
+        buttons[node.get('text')] = ((x+r)//2, (y+b)//2)
+
+    def press(key):
+        adb('shell', 'input', 'tap', *buttons[key])
+        time.sleep(.35)
+
+    game_status('D3D9 - Ready - lane 2')
+    time.sleep(1)
+    capture('relay-start')
+    press('SPACE')
+    press('▶')
+    game_status('D3D9 - Running - lane 3')
+    press('SPACE')
+    capture('relay-play')
+    press('Enter')
+    game_status('D3D9 - Paused - lane 3')
+    time.sleep(1)
+    capture('relay-pause')
+    print('PASS: Direct3D game with touch controls', flush=True)
+    press('Exit')
+    adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_RIGHT')
+    adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
+    time.sleep(2)
+
+
 home()
 try:
+    game()
+    home()
+    adb('logcat', '-c')
     find('Calc.exe  ·  Integer calculator')
     capture('home')
     tap('Calc.exe  ·  Integer calculator')
@@ -66,7 +113,7 @@ try:
     home()
     tap('Open Wine Notepad')
     find('Keyboard')
-    for attempt in range(90):
+    for attempt in range(120):
         time.sleep(2)
         logs = adb('logcat', '-d', 'ShioRuntime:D', '*:S')
         if b'Launch failed' in logs:

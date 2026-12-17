@@ -48,7 +48,6 @@ jobs:
           compression-level: 0
           retention-days: 1
   package:
-    if: github.ref != 'refs/heads/games-v06'
     needs: arm
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -78,19 +77,18 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
           apksigner verify "$apk"
-          unzip -t "$apk" assets/runtime/system.zip lib/arm64-v8a/libproot.so lib/arm64-v8a/libloader.so
+          unzip -t "$apk" assets/runtime/system.zip lib/arm64-v8a/libproot.so lib/arm64-v8a/libloader.so assets/Relay.exe
           aapt dump permissions "$apk" | tee permissions.txt
           ! grep -E 'RUN_COMMAND|INTERNET' permissions.txt
           ls -lh "$apk"
           sha256sum "$apk"
-          cp "$apk" Shio-0.5-arm64.apk
+          cp "$apk" Shio-0.6-arm64.apk
       - uses: actions/upload-artifact@v7
         with:
-          path: Shio-0.5-arm64.apk
+          path: Shio-0.6-arm64.apk
           archive: false
           if-no-files-found: error
   android-smoke:
-    if: github.ref != 'refs/heads/games-v06'
     needs: loader
     runs-on: ubuntu-latest
     timeout-minutes: 22
