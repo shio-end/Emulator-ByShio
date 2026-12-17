@@ -1,6 +1,8 @@
 """Shio single-session Wine host. Runs inside the on-device Debian userland."""
 from pathlib import Path
 from PIL import ImageGrab
+import ctypes as ct
+import time
 import hashlib
 import io
 import json
@@ -39,7 +41,18 @@ def respond(stream, data=b'', error=False):
 def load_guest(stream, directory):
     request = message(stream)
     if request == {'app': 'notepad'}:
-        return 'notepad.exe', 'notepad'
+        return 'notepad.exe', 'notepad', False, False
+    if request.get('app') == 'library':
+        path = Path(request['path'])
+        ident = request['id']
+        if (path.is_absolute() or '..' in path.parts or path.suffix.lower() != '.exe' or
+                len(ident) != 64 or any(c not in '0123456789abcdef' for c in ident)):
+            raise ValueError('Game path')
+        base = Path('/game')
+        exe = (base / path).resolve(strict=True)
+        if not exe.is_relative_to(base) or not exe.is_file():
+            raise ValueError('Missing game')
+        return str(exe), ident, True, False
     if request.get('app') != 'file':
         raise ValueError('Unsupported launch')
     count = request['length']
@@ -56,7 +69,38 @@ def load_guest(stream, directory):
     with guest.open('rb') as f:
         if f.read(2) != b'MZ' or digest.hexdigest() != request['sha256']:
             raise ValueError('EXE mismatch')
-    return str(guest), digest.hexdigest()
+    return str(guest), digest.hexdigest(), bool(request.get('game')), bool(request.get('demo'))
+
+
+class Pad:
+    """One X connection for all held buttons, including simultaneous movement and actions."""
+    def __init__(self):
+        x = self.x = ct.CDLL('libX11.so.6')
+        self.test = ct.CDLL('libXtst.so.6')
+        x.XOpenDisplay.restype = ct.c_void_p
+        self.display = ct.c_void_p(x.XOpenDisplay(None))
+        if not self.display.value:
+            raise RuntimeError('No X display')
+        self.held = set()
+        self.codes = {}
+        for name in ('Left', 'Right', 'Up', 'Down', 'space', 'Return', 'Escape',
+                     'w', 'a', 's', 'd', 'e', 'z', 'x', 'Shift_L', 'Control_L'):
+            symbol = x.XStringToKeysym(name.encode('ascii'))
+            self.codes[name] = x.XKeysymToKeycode(self.display, ct.c_ulong(symbol))
+
+    def set_keys(self, keys):
+        wanted = set(keys)
+        if not wanted.issubset(self.codes):
+            raise ValueError('Unknown key')
+        for group, pressed in ((self.held - wanted, 0), (wanted - self.held, 1)):
+            for key in sorted(group):
+                self.test.XTestFakeKeyEvent(self.display, self.codes[key], pressed, ct.c_ulong(0))
+        self.x.XFlush(self.display)
+        self.held = wanted
+
+    def close(self):
+        self.set_keys([])
+        self.x.XCloseDisplay(self.display)
 
 
 def event(command):
@@ -83,7 +127,7 @@ def event(command):
 
 def run(stream):
     with tempfile.TemporaryDirectory(prefix='shio-') as tmp:
-        program, ident = load_guest(stream, Path(tmp))
+        program, ident, game, demo = load_guest(stream, Path(tmp))
         root = Path.home() / '.local/share/shio4' / ident
         root.mkdir(parents=True, exist_ok=True)
         # X11 stays inside Xvfb. No external X listener or remote desktop port.
@@ -93,13 +137,19 @@ def run(stream):
                    WINEDLLOVERRIDES='mscoree,mshtml=', BOX64_NOBANNER='1',
                    BOX64_LD_LIBRARY_PATH='/usr/x86_64-linux-gnu/lib',
                    LIBGL_ALWAYS_SOFTWARE='1')
+        if game:
+            env.update(GALLIUM_DRIVER='llvmpipe', LP_NUM_THREADS='2', MESA_SHADER_CACHE_DISABLE='true')
         if os.getenv('SHIO_TRACE') == '1':
             env['WINEDEBUG'] = 'err+all,warn+module'
-        proc = subprocess.Popen([*box, wine, program], cwd=tmp, env=env, start_new_session=True,
+        proc = subprocess.Popen([*box, wine, program], cwd=str(Path(program).parent) if program.startswith("/") else tmp, env=env, start_new_session=True,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+        pad = None
         try:
+            pad = Pad() if game else None
             last = None
-            checking = ident == "notepad"
+            checking = ident == "notepad" or demo
+            check_at = 0
+            previous_title = None
             while True:
                 command = message(stream)
                 if command['type'] == 'stop':
@@ -107,24 +157,43 @@ def run(stream):
                 if proc.poll() is not None:
                     respond(stream, f'Wine exit {proc.returncode}'.encode(), True)
                     return
-                if checking:
-                    win = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', 'Notepad'],
+                trace_demo = demo and os.getenv('SHIO_TRACE') == '1'
+                if (checking or trace_demo) and time.monotonic() >= check_at:
+                    check_at = time.monotonic() + .7
+                    title = '^Night Relay - D3D9' if demo else 'Notepad'
+                    win = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', title],
                                          capture_output=True, timeout=5)
-                    if win.returncode == 0:
-                        subprocess.run(['xdotool', 'windowfocus', win.stdout.split()[0]], timeout=5)
-                        print('Shio window ready', file=sys.stderr, flush=True)
-                        checking = False
-                event(command)
+                    if win.returncode == 0 and win.stdout.strip():
+                        wid = win.stdout.split()[0]
+                        if checking:
+                            subprocess.run(['xdotool', 'windowfocus', wid], timeout=5)
+                            print('Shio window ready', file=sys.stderr, flush=True)
+                            checking = False
+                        if trace_demo:
+                            current = subprocess.run(['xdotool', 'getwindowname', wid], timeout=5,
+                                                     capture_output=True).stdout.strip()
+                            if previous_title != current:
+                                print(current[:96], file=sys.stderr, flush=True)
+                                previous_title = current
+                if pad and command['type'] == 'pad':
+                    pad.set_keys(command['keys'])
+                else:
+                    event(command)
                 image = ImageGrab.grab(xdisplay=os.environ['DISPLAY'])
-                digest = hashlib.blake2s(image.tobytes()).digest()
+                digest = hash(image.tobytes()) if game else hashlib.blake2s(image.tobytes()).digest()
                 data = b''
                 if digest != last and (last is not None or image.getbbox() is not None):
                     frame = io.BytesIO()
-                    image.save(frame, format='PNG', compress_level=2)
+                    if game:
+                        image.save(frame, format='JPEG', quality=85)
+                    else:
+                        image.save(frame, format='PNG', compress_level=2)
                     data = frame.getvalue()
                     last = digest
                 respond(stream, data)
         finally:
+            if pad:
+                pad.close()
             if proc.poll() is None:
                 try:
                     os.killpg(proc.pid, signal.SIGTERM)

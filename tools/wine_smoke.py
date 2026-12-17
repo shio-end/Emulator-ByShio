@@ -13,7 +13,7 @@ from PIL import Image
 host = Path(__file__).resolve().parents[1] / 'app/src/main/assets/runtime/desktop.py'
 
 
-def launch(exe=None):
+def launch(exe=None, game=False):
     def send(obj):
         raw = json.dumps(obj).encode()
         stream.write(struct.pack('>I', len(raw)) + raw)
@@ -34,39 +34,80 @@ def launch(exe=None):
     with io.BufferedRWPair(process.stdout, process.stdin) as stream:
         if exe:
             content = exe.read_bytes()
-            send(dict(app='file', length=len(content), sha256=hashlib.sha256(content).hexdigest()))
+            send(dict(app='file', game=game, demo=game, length=len(content), sha256=hashlib.sha256(content).hexdigest()))
             stream.write(content)
             stream.flush()
         else:
             send(dict(app='notepad'))
-        until = time.monotonic() + 180
-        while time.monotonic() < until:
-            img = frame()
-            windows = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', 'Notepad'],
-                                     capture_output=True, text=True)
-            if windows.returncode == 0:
-                break
-            time.sleep(.4)
+        if game:
+            def wait_game(status):
+                until = time.monotonic() + 150
+                last = None
+                while time.monotonic() < until:
+                    last = frame() or last
+                    win = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', status],
+                                         capture_output=True)
+                    if win.returncode == 0 and last is not None:
+                        return last
+                    time.sleep(.2)
+                raise RuntimeError('Missing D3D9 game state ' + status)
+
+            initial = wait_game('D3D9 - Ready')
+            time.sleep(.5)
+            initial = frame() or initial
+            initial.save('relay-ready.png')
+            def press(key):
+                frame('pad', keys=[key])
+                time.sleep(.15)
+                frame('pad', keys=[])
+            press('space')
+            press('Right')
+            play = wait_game('Running - lane 3')
+            press('space')
+            time.sleep(.25)
+            play = frame() or play
+            play.save('relay-running.png')
+            assert initial.tobytes() != play.tobytes()
+            # Verify a rendered scene with the pink barrier rails and cyan ship details.
+            pixels = list(play.resize((240,135)).getdata())
+            assert sum(r > 160 and g < 130 and b > 80 for r,g,b in pixels) > 10
+            assert sum(r < 150 and g > 160 and b > 160 for r,g,b in pixels) > 10
+            press('Return')
+            wait_game('Paused - lane 3')
+            print('PASS: Direct3D 9 scene, start, move right, pulse, pause', flush=True)
         else:
-            raise RuntimeError('No Notepad window')
-        print('Notepad window', windows.stdout.strip(), flush=True)
-        subprocess.run(['xdotool', 'windowfocus', windows.stdout.split()[0]], check=True)
-        time.sleep(.8)
-        frame()
-        frame('text', text='Shio 0.5 Windows')
-        time.sleep(.7)
-        frame('key', key='Return')
-        time.sleep(.3)
-        image = frame('text', text='Wine Notepad')
-        time.sleep(.5)
-        image = frame() or image
-        assert image is not None
-        image.save('notepad-file.png' if exe else 'notepad.png')
+            until = time.monotonic() + 180
+            while time.monotonic() < until:
+                img = frame()
+                windows = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', 'Notepad'],
+                                         capture_output=True, text=True)
+                if windows.returncode == 0:
+                    break
+                time.sleep(.4)
+            else:
+                raise RuntimeError('No Notepad window')
+            print('Notepad window', windows.stdout.strip(), flush=True)
+            subprocess.run(['xdotool', 'windowfocus', windows.stdout.split()[0]], check=True)
+            time.sleep(.8)
+            frame()
+            frame('text', text='Shio 0.6 Windows')
+            time.sleep(.7)
+            frame('key', key='Return')
+            time.sleep(.3)
+            image = frame('text', text='Wine Notepad')
+            time.sleep(.5)
+            image = frame() or image
+            assert image is not None
+            image.save('notepad-file.png' if exe else 'notepad.png')
         send(dict(type='stop'))
     assert process.wait(timeout=15) == 0
 
 
 if __name__ == '__main__':
+    relay = host.parent.parent / 'Relay.exe'
+    launch(relay, game=True)
+    if '--game' in sys.argv:
+        sys.exit(0)
     launch()
     if len(sys.argv) == 2:
         launch(Path(sys.argv[1]))
