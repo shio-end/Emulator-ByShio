@@ -29,6 +29,19 @@ class GameStoreTest {
         assertTrue("d3d9.dll" in pe.libraries)
     }
 
+    @Test fun importWow64GameWithACompanionFile() {
+        val binary = File("../tools/game/Relay32.exe").readBytes()
+        assertEquals(Machine.X86, PeImage.inspect(binary).machine)
+        val data = archive("Night Relay/Relay32.exe" to binary, "Night Relay/levels.bin" to byteArrayOf(1, 2))
+        val store = GameStore(temp.root)
+        val item = store.add(data, "Night Relay.zip")
+        val path = item.choices.single()
+        assertEquals("Night Relay/Relay32.exe", path)
+        val root = store.folder(item.id, path)
+        assertArrayEquals(binary, File(root, path).readBytes())
+        assertTrue(File(root, "Night Relay/levels.bin").exists())
+    }
+
     @Test fun persistSingleExecutableAndReadAfterRestart() {
         val store = GameStore(temp.root)
         val game = store.add(exe.inputStream(), "Space Game.EXE")

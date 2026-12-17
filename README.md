@@ -13,6 +13,8 @@
 
 Night Relay เป็นเกม Windows x64 ของโครงการ ใช้ Direct3D 9 วาดโมเดลสามมิติ มีระบบความลึกของภาพและกล้องมุมมองบุคคลที่สาม เกมใช้ Wine และ Box64 ใน APK เต็ม ไฟล์ [Relay.exe](app/src/main/assets/Relay.exe) มี [ซอร์สโค้ด C](tools/game/relay.c) และ [สคริปต์ประกอบเกม](tools/game/build.sh) สำหรับ MinGW-w64
 
+**ผลทดสอบรุ่น 0.6** บน Linux ARM64 ผ่าน Box64 เกม Night Relay ทั้งรุ่น 64 บิตที่มากับแอปและรุ่น 32 บิตที่เปิดจากโฟลเดอร์เกมแสดงฉาก 3D เริ่มเล่น เปลี่ยนเลน ใช้โล่ และพักเกมได้ รุ่น 32 บิตใช้ WoW64 ที่ยังอยู่ระหว่างทดลอง ส่วนการทดสอบบน Android ใช้เครื่องจำลอง x86-64 และเกม 64 บิต ยังไม่ได้วัดความเร็วหรือทดสอบบน Xiaomi และ POCO เครื่องจริง
+
 ## เพิ่มเกมของคุณ
 
 - แตะ **เพิ่มเกม · EXE หรือ ZIP** เลือกเกม Windows แบบพกพา x86 หรือ x64 หากมีไฟล์ DLL หรือโฟลเดอร์ข้อมูล ให้นำเข้าทั้งโฟลเดอร์ในรูปแบบ ZIP โดยรักษาโครงสร้างเดิม รองรับ ZIP ปกติแบบไม่เข้ารหัส ขนาดหลังแตกไม่เกิน 1 GiB สูงสุด 4,096 รายการและ 32 ไฟล์ EXE
@@ -97,4 +99,4 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Running Gradle alone on a clean tree produces a small developer build with only the Kotlin interpreter. To replace any runtime component or rebuild it from source, see [notices and sources](tools/runtime/NOTICE.md), [Linux build](tools/runtime/install.sh), [Android package checksums](tools/runtime/android.sha256) and [packaging](tools/runtime/package.py). The full APK contains the Debian source index in assets/runtime/packages.tsv and license files under assets/runtime and inside system.zip.
 
-The Windows game can be rebuilt with `CC=x86_64-w64-mingw32-gcc-posix sh tools/game/build.sh` (GCC 14.2, binutils 2.44). The ARM64 workflow exercises Direct3D 9 rendering, starting, changing lanes and pausing, then opens the Wine Notepad command and transfers a standalone notepad.exe in a Debian container. Android automation uses a separate x86-64 APK with debug logging enabled only for that test. These checks do not verify the ARM64 Android path on physical Xiaomi or POCO hardware.
+The Windows game can be rebuilt with `CC=x86_64-w64-mingw32-gcc-posix sh tools/game/build.sh` (GCC 14.2, binutils 2.44). Rebuild both the bundled game and the extra 32-bit test fixture with `CC=x86_64-w64-mingw32-gcc-posix CC32=i686-w64-mingw32-gcc-posix sh tools/game/build.sh --both`. The ARM64 workflow exercises Direct3D 9 rendering, starting, changing lanes and pausing, then opens the Wine Notepad command and transfers a standalone notepad.exe in a Debian container. Android automation uses a separate x86-64 APK with debug logging enabled only for that test. These checks do not verify the ARM64 Android path on physical Xiaomi or POCO hardware.
