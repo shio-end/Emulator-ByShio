@@ -58,6 +58,57 @@ class WineChannelTest {
         assertTrue(bytes(data.readInt()).contains("poll"))
     }
 
+    @Test fun reusesCompressedBufferWithoutPassingStaleTrailingBytes() {
+        val reply = ByteArrayOutputStream()
+        DataOutputStream(reply).use {
+            it.writeInt(75000)
+            it.write(ByteArray(75000) { 7 })
+            it.writeInt(1)
+            it.write(3)
+            it.writeInt(-11)
+            it.writeBytes("Wine exit 0")
+        }
+        var first: ByteArray? = null
+        val lengths = mutableListOf<Int>()
+        WineChannel(demo = true).use { channel ->
+            channel.run(null, null, Child(reply.toByteArray())) { data, length ->
+                if (first == null) first = data else {
+                    assertSame(first, data)
+                    assertEquals(3, data.first().toInt())
+                }
+                lengths += length
+            }
+        }
+        assertEquals(listOf(75000, 1), lengths)
+    }
+
+    @Test fun noPollWhenHiddenAndResumeWakesWorker() {
+        val reply = ByteArrayOutputStream()
+        DataOutputStream(reply).use {
+            repeat(2) { _ -> it.writeInt(1); it.write(3) }
+            it.writeInt(-11)
+            it.writeBytes("Wine exit 0")
+        }
+        val first = java.util.concurrent.CountDownLatch(1)
+        val second = java.util.concurrent.CountDownLatch(1)
+        WineChannel(demo = true).use { channel ->
+            val job = java.util.concurrent.FutureTask {
+                channel.run(null, null, Child(reply.toByteArray())) { _, _ ->
+                    if (first.count > 0) {
+                        channel.visible(false)
+                        first.countDown()
+                    } else second.countDown()
+                }
+            }
+            kotlin.concurrent.thread(isDaemon = true) { job.run() }
+            assertTrue(first.await(2, java.util.concurrent.TimeUnit.SECONDS))
+            assertFalse(second.await(200, java.util.concurrent.TimeUnit.MILLISECONDS))
+            channel.visible(true)
+            job.get(2, java.util.concurrent.TimeUnit.SECONDS)
+            assertEquals(0L, second.count)
+        }
+    }
+
     @Test fun malformedFrameIsRejectedBeforeAllocation() {
         val proc = Child(byteArrayOf(127, -1, -1, -1))
         val result = runCatching { WineChannel().use { it.run(null, null, proc) { _, _ -> fail() } } }

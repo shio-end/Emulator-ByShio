@@ -83,10 +83,10 @@ internal class GameStore(private val base: File) {
             }
             if (out.name.endsWith(".exe", true)) {
                 // Skip helpers such as DOS launchers and unsupported PE formats.
-                val header = ByteArray(minOf(out.length(), PeImage.MAX_BYTES.toLong()).toInt())
-                DataInputStream(out.inputStream()).use { it.readFully(header) }
-                val image = runCatching { PeImage.inspect(header) }.getOrNull()
-                if (image != null && image.machine != Machine.ARM64) choices += relative
+                val machine = DataInputStream(out.inputStream()).use {
+                    runCatching { PeImage.gameMachine(it, out.length()) }.getOrNull()
+                }
+                if (machine == Machine.X86 || machine == Machine.X64) choices += relative
             }
         }
         try {

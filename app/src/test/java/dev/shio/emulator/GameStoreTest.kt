@@ -23,6 +23,18 @@ class GameStoreTest {
         return bytes.toByteArray().inputStream()
     }
 
+    @Test fun libraryReadsHeadersOnlyAndRejectsTruncatedOrInvalidHeaders() {
+        val input = DataInputStream(exe.inputStream())
+        assertEquals(Machine.X64, PeImage.gameMachine(input, exe.size.toLong()))
+        val read = exe.size - input.available()
+        assertTrue(read in 64..4096)
+        fun inspect(bytes: ByteArray) = PeImage.gameMachine(DataInputStream(bytes.inputStream()), bytes.size.toLong())
+        assertThrows(IllegalArgumentException::class.java) { inspect(exe.copyOf(read - 1)) }
+        assertThrows(IllegalArgumentException::class.java) { inspect(exe.clone().also { it[0] = 0 }) }
+        val badOffset = exe.clone().also { it.fill(127, 60, 64) }
+        assertThrows(IllegalArgumentException::class.java) { inspect(badOffset) }
+    }
+
     @Test fun relayIsWindowsDirect3D9() {
         val pe = PeImage.inspect(exe)
         assertEquals(Machine.X64, pe.machine)
