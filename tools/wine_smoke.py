@@ -1,4 +1,4 @@
-"""Exercise the on-device display protocol with real Wine Notepad and X11."""
+"""Check rendered Direct3D 9 games and Wine Notepad over the app display protocol."""
 import hashlib
 import io
 import json
@@ -13,7 +13,7 @@ from PIL import Image
 host = Path(__file__).resolve().parents[1] / 'app/src/main/assets/runtime/desktop.py'
 
 
-def launch(exe=None, game=False):
+def launch(exe=None, game=False, library=None):
     def send(obj):
         raw = json.dumps(obj).encode()
         stream.write(struct.pack('>I', len(raw)) + raw)
@@ -32,7 +32,9 @@ def launch(exe=None, game=False):
     process = subprocess.Popen([sys.executable, '-u', str(host)], stdin=subprocess.PIPE,
                                stdout=subprocess.PIPE, bufsize=0)
     with io.BufferedRWPair(process.stdout, process.stdin) as stream:
-        if exe:
+        if library:
+            send(dict(app='library', id='a' * 64, path=library))
+        elif exe:
             content = exe.read_bytes()
             send(dict(app='file', game=game, demo=game, length=len(content), sha256=hashlib.sha256(content).hexdigest()))
             stream.write(content)
@@ -55,7 +57,8 @@ def launch(exe=None, game=False):
             initial = wait_game('D3D9 - Ready')
             time.sleep(.5)
             initial = frame() or initial
-            initial.save('relay-ready.png')
+            label = 'library32' if library else 'relay'
+            initial.save(label + '-ready.png')
             def press(key):
                 frame('pad', keys=[key])
                 time.sleep(.15)
@@ -66,7 +69,7 @@ def launch(exe=None, game=False):
             press('space')
             time.sleep(.25)
             play = frame() or play
-            play.save('relay-running.png')
+            play.save(label + '-running.png')
             assert initial.tobytes() != play.tobytes()
             # Verify a rendered scene with the pink barrier rails and cyan ship details.
             pixels = list(play.resize((240,135)).getdata())
@@ -74,7 +77,7 @@ def launch(exe=None, game=False):
             assert sum(r < 150 and g > 160 and b > 160 for r,g,b in pixels) > 10
             press('Return')
             wait_game('Paused - lane 3')
-            print('PASS: Direct3D 9 scene, start, move right, pulse, pause', flush=True)
+            print('PASS: Direct3D 9 scene, start, move right, pulse, pause', label, flush=True)
         else:
             until = time.monotonic() + 180
             while time.monotonic() < until:
@@ -104,6 +107,9 @@ def launch(exe=None, game=False):
 
 
 if __name__ == '__main__':
+    if '--library32' in sys.argv:
+        launch(game=True, library='Night Relay/Relay32.exe')
+        sys.exit(0)
     relay = host.parent.parent / 'Relay.exe'
     launch(relay, game=True)
     if '--game' in sys.argv:

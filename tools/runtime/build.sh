@@ -17,3 +17,11 @@ for row in sys.stdin:
 docker export "$name" | python3 tools/runtime/package.py "$arch"
 docker exec "$name" timeout -k 10 320 xvfb-run -a -s "-screen 0 960x540x24 -noreset -nolisten tcp -extension MIT-SHM" \
   python3 -u /src/tools/wine_smoke.py /opt/wine-10.0-amd64-wow64/lib/wine/x86_64-windows/notepad.exe
+
+# Exercise the imported game path separately from the bundled x64 game.
+if [ "$arch" = arm64 ]; then
+    docker exec "$name" mkdir -p '/game/Night Relay'
+    docker cp tools/game/Relay32.exe "$name:/game/Night Relay/Relay32.exe"
+    docker exec -e SHIO_TRACE=1 "$name" timeout -k 10 190 xvfb-run -a -s "-screen 0 960x540x24 -noreset -nolisten tcp -extension MIT-SHM" \
+      python3 -u /src/tools/wine_smoke.py --library32
+fi
