@@ -50,5 +50,22 @@
       "cpu_ms_per_poll": 0.16666666666666663,
       "mean_bytes": 49984
     }
-  ]
+  ],
+  "sustained_gl": {
+    "changed": 4099,
+    "latency_ms": 0.5624109999189386,
+    "bridge_rss_mib": 12.9765625,
+    "stack_pss_mib": 202.1181640625,
+    "cpu_ms_per_poll": 0.36666666666666664,
+    "mean_bytes": 50527.352037082215,
+    "polls": 4500,
+    "seconds": 184.67510950999895,
+    "restarts": 23,
+    "pss_mib": {
+      "first": 203.056640625,
+      "last": 202.1181640625,
+      "peak": 203.056640625,
+      "samples": 225
+    }
+  }
 }

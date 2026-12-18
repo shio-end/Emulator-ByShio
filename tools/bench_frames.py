@@ -20,7 +20,7 @@ import time
 import psutil
 
 
-def measure(host, exe, sun=None, gpu=False):
+def measure(host, exe, sun=None, gpu=False, polls=120):
     command = [sys.executable, '-u', str(host)]
     if sun:
         command = ['proot', '--kill-on-exit', '-0', '-k', '6.1.0', '--link2symlink',
@@ -81,7 +81,9 @@ def measure(host, exe, sun=None, gpu=False):
                           if child.name().startswith('python') and str(host) in child.cmdline())
         latency, sizes, rss, pss = [], [], [], []
         cpu = bridge.cpu_times()
-        for i in range(120):
+        began = time.monotonic()
+        restarts = 0
+        for i in range(polls):
             start = time.monotonic()
             data = frame()
             if data:
@@ -102,12 +104,23 @@ def measure(host, exe, sun=None, gpu=False):
                 if not required.issubset(names):
                     raise RuntimeError(f'Incomplete Wine process tree {names}. Wait for prior runs to exit.')
                 pss.append(total / 1048576)
+                if sun and polls > 120 and subprocess.run(
+                        ['xdotool', 'search', '--onlyvisible', '--name', 'Sun Catcher - [34]'],
+                        stdout=subprocess.DEVNULL).returncode == 0:
+                    frame(type='pad', keys=['space'])
+                    time.sleep(.12)
+                    frame(type='pad', keys=[])
+                    restarts += 1
             time.sleep(max(0, .04 - (time.monotonic() - start)))
         end = bridge.cpu_times()
-        print(json.dumps(dict(changed=len(latency), latency_ms=statistics.median(latency),
-                              bridge_rss_mib=statistics.median(rss), stack_pss_mib=statistics.median(pss),
-                              cpu_ms_per_poll=1000*(end.user+end.system-cpu.user-cpu.system)/120,
-                              mean_bytes=statistics.mean(sizes))), flush=True)
+        result = dict(changed=len(latency), latency_ms=statistics.median(latency),
+                      bridge_rss_mib=statistics.median(rss), stack_pss_mib=statistics.median(pss),
+                      cpu_ms_per_poll=1000*(end.user+end.system-cpu.user-cpu.system)/polls,
+                      mean_bytes=statistics.mean(sizes))
+        if polls > 120:
+            result.update(polls=polls, seconds=time.monotonic()-began, restarts=restarts,
+                          pss_mib=dict(first=pss[0], last=pss[-1], peak=max(pss), samples=len(pss)))
+        print(json.dumps(result), flush=True)
     finally:
         if process.poll() is None:
             send(dict(type='stop'))
@@ -121,7 +134,11 @@ if __name__ == '__main__':
     parser.add_argument('--exe', type=Path, default=assets/'Relay.exe')
     parser.add_argument('--size', choices=['640x360', '800x480', '960x540'], default='640x360')
     parser.add_argument('--sun', choices=['wine', 'gl'], help='Imported Sun Catcher, requires proot')
+    parser.add_argument('--polls', type=int, default=120,
+                        help='Number of frame requests. Above 120, restart completed Sun Catcher rounds.')
     args = parser.parse_args()
+    if args.polls < 120:
+        parser.error('--polls must be at least 120')
     # PR_SET_CHILD_SUBREAPER keeps daemonized Wine services in the measured tree.
     if ctypes.CDLL(None).prctl(36, 1, 0, 0, 0):
         raise OSError('subreaper unavailable')
@@ -132,8 +149,8 @@ if __name__ == '__main__':
             if args.sun:
                 with tempfile.TemporaryDirectory(prefix='sun-') as tmp:
                     shutil.copyfile(Path(__file__).parent/'d3d9/SunCatcher-x86_64.exe', Path(tmp)/'sun.exe')
-                    measure(args.host, args.exe, tmp, args.sun == 'gl')
+                    measure(args.host, args.exe, tmp, args.sun == 'gl', args.polls)
             else:
-                measure(args.host, args.exe)
+                measure(args.host, args.exe, polls=args.polls)
         finally:
             display.terminate()
