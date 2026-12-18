@@ -10,6 +10,8 @@ import json
 import os
 from pathlib import Path
 import statistics
+import tempfile
+import shutil
 import struct
 import subprocess
 import sys
@@ -18,8 +20,12 @@ import time
 import psutil
 
 
-def measure(host, exe):
-    process = subprocess.Popen([sys.executable, '-u', str(host)],
+def measure(host, exe, sun=None, gpu=False):
+    command = [sys.executable, '-u', str(host)]
+    if sun:
+        command = ['proot', '--kill-on-exit', '-0', '-k', '6.1.0', '--link2symlink',
+                   '-b', str(sun) + ':/game', *command]
+    process = subprocess.Popen(command,
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     bridge = psutil.Process(process.pid)
     harness = psutil.Process()
@@ -37,13 +43,20 @@ def measure(host, exe):
         return process.stdout.read(n)
 
     backend = 'GLES' if os.getenv('SHIO_RELAY_GL') == '1' else 'D3D9'
-    game = exe.read_bytes()
-    send(dict(app='file', game=True, demo=True, length=len(game),
-              sha256=hashlib.sha256(game).hexdigest()), game)
+    if sun:
+        lib = (host.parent/'shio9-x86_64.dll').read_bytes()
+        send(dict(app='library', id='b'*64, path='sun.exe', gpu=gpu),
+             struct.pack('>I', len(lib)) + lib if gpu else b'')
+        ready, running = 'Sun Catcher - 0', 'Sun Catcher - 1'
+    else:
+        game = exe.read_bytes()
+        send(dict(app='file', game=True, demo=True, length=len(game),
+                  sha256=hashlib.sha256(game).hexdigest()), game)
+        ready, running = backend + ' - Ready', backend + ' - Running'
     try:
         for _ in range(400):
             frame()
-            if subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', backend + ' - Ready'],
+            if subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', ready],
                               capture_output=True).returncode == 0:
                 break
             time.sleep(.25)
@@ -54,8 +67,18 @@ def measure(host, exe):
         time.sleep(.12)
         frame(type='pad', keys=[])
         time.sleep(.3)
-        subprocess.run(['xdotool', 'search', '--name', backend + ' - Running'],
-                       stdout=subprocess.DEVNULL, check=True)
+        # First-time shader compilation can delay the first input on WineD3D.
+        for _ in range(100):
+            if subprocess.run(['xdotool', 'search', '--name', running],
+                              stdout=subprocess.DEVNULL).returncode == 0:
+                break
+            frame()
+            time.sleep(.1)
+        else:
+            raise TimeoutError(running)
+        if sun:
+            bridge = next(child for child in bridge.children(recursive=True)
+                          if child.name().startswith('python') and str(host) in child.cmdline())
         latency, sizes, rss, pss = [], [], [], []
         cpu = bridge.cpu_times()
         for i in range(120):
@@ -75,7 +98,7 @@ def measure(host, exe):
                             total += child.memory_full_info().pss
                     except psutil.NoSuchProcess:
                         pass
-                required = {'services.exe', 'selected.exe', 'explorer.exe', 'wineserver', 'Xvfb'}
+                required = {'services.exe', 'sun.exe' if sun else 'selected.exe', 'explorer.exe', 'wineserver', 'Xvfb'}
                 if not required.issubset(names):
                     raise RuntimeError(f'Incomplete Wine process tree {names}. Wait for prior runs to exit.')
                 pss.append(total / 1048576)
@@ -97,6 +120,7 @@ if __name__ == '__main__':
     parser.add_argument('--host', type=Path, default=assets/'runtime/desktop.py')
     parser.add_argument('--exe', type=Path, default=assets/'Relay.exe')
     parser.add_argument('--size', choices=['640x360', '800x480', '960x540'], default='640x360')
+    parser.add_argument('--sun', choices=['wine', 'gl'], help='Imported Sun Catcher, requires proot')
     args = parser.parse_args()
     # PR_SET_CHILD_SUBREAPER keeps daemonized Wine services in the measured tree.
     if ctypes.CDLL(None).prctl(36, 1, 0, 0, 0):
@@ -105,6 +129,11 @@ if __name__ == '__main__':
                            '-nolisten', 'tcp', '-extension', 'MIT-SHM'], stdout=subprocess.PIPE) as display:
         try:
             os.environ['DISPLAY'] = ':' + str(int(display.stdout.readline()))
-            measure(args.host, args.exe)
+            if args.sun:
+                with tempfile.TemporaryDirectory(prefix='sun-') as tmp:
+                    shutil.copyfile(Path(__file__).parent/'d3d9/SunCatcher-x86_64.exe', Path(tmp)/'sun.exe')
+                    measure(args.host, args.exe, tmp, args.sun == 'gl')
+            else:
+                measure(args.host, args.exe)
         finally:
             display.terminate()

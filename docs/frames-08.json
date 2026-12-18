@@ -1,0 +1,54 @@
+{
+  "wine": [
+    {
+      "changed": 106,
+      "latency_ms": 7.317272999898705,
+      "bridge_rss_mib": 14.84375,
+      "stack_pss_mib": 360.24560546875,
+      "cpu_ms_per_poll": 5.249999999999999,
+      "mean_bytes": 40711.14150943396
+    },
+    {
+      "changed": 110,
+      "latency_ms": 7.171448500230326,
+      "bridge_rss_mib": 14.828125,
+      "stack_pss_mib": 360.76220703125,
+      "cpu_ms_per_poll": 5.166666666666668,
+      "mean_bytes": 40700.354545454546
+    },
+    {
+      "changed": 106,
+      "latency_ms": 9.604566000234627,
+      "bridge_rss_mib": 14.83203125,
+      "stack_pss_mib": 362.12255859375,
+      "cpu_ms_per_poll": 6.583333333333335,
+      "mean_bytes": 40628.57547169811
+    }
+  ],
+  "gl": [
+    {
+      "changed": 110,
+      "latency_ms": 0.4885020007350249,
+      "bridge_rss_mib": 12.9765625,
+      "stack_pss_mib": 202.7939453125,
+      "cpu_ms_per_poll": 0.41666666666666663,
+      "mean_bytes": 49984
+    },
+    {
+      "changed": 111,
+      "latency_ms": 0.6847829990874743,
+      "bridge_rss_mib": 13.02734375,
+      "stack_pss_mib": 202.10546875,
+      "cpu_ms_per_poll": 0.6666666666666665,
+      "mean_bytes": 49984
+    },
+    {
+      "changed": 111,
+      "latency_ms": 0.42147400017711334,
+      "bridge_rss_mib": 12.984375,
+      "stack_pss_mib": 201.720703125,
+      "cpu_ms_per_poll": 0.16666666666666663,
+      "mean_bytes": 49984
+    }
+  ]
+}

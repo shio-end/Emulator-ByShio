@@ -66,6 +66,7 @@ jobs:
           python3 tools/sample.py
           git diff --exit-code -- app/src/main/assets/
           python3 tools/test_bridge.py
+          python3 tools/d3d9/test_session.py
           ./gradlew testDebugUnitTest lintDebug
       - uses: actions/download-artifact@v4
         with:

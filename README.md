@@ -1,10 +1,26 @@
-# Shio 0.7 Alpha · ทดลองเล่นเกม Windows บน Android
+# Shio 0.8 Alpha · ทดลองเล่นเกม Windows บน Android
 
-[ดาวน์โหลดจาก GitHub Actions](https://github.com/shio-end/Emulator-ByShio/actions/workflows/android.yml) เข้าสู่ระบบ GitHub แล้วเลือกบิลด์ที่ผ่านจาก main ในหัวข้อ Artifacts แตะ **Shio-0.7-arm64.apk** สำหรับ Android 8 ขึ้นไปที่รองรับ ARM64 เช่น Xiaomi Pad 7 Pro และ POCO M6 Pro รุ่น 4G หรือ 5G
+[ดาวน์โหลดจาก GitHub Actions](https://github.com/shio-end/Emulator-ByShio/actions/workflows/android.yml) เข้าสู่ระบบ GitHub แล้วเลือกบิลด์ที่ผ่านจาก main ในหัวข้อ Artifacts แตะ **Shio-0.8-arm64.apk** สำหรับ Android 8 ขึ้นไปที่รองรับ ARM64 เช่น Xiaomi Pad 7 Pro และ POCO M6 Pro รุ่น 4G หรือ 5G
 
-## เลือกโหมดใน 0.7
+## ลอง GPU กับเกม Windows ที่นำเข้าในรุ่น 0.8
 
-- **เล่น Night Relay · OpenGL ES** ให้ Android วาดฉาก 3D จากข้อมูลสามเหลี่ยมของเกม Windows โดยตรง ตัวเกมยังทำงานผ่าน Wine และ Box64 ทางเลือกนี้ใช้ได้เฉพาะ Night Relay ที่มาพร้อมแอป หากภาพไม่ขึ้น ให้ลอง **เล่น Night Relay · DirectX 9**
+1. ติดตั้ง Shio บน Android ARM64 และเผื่อพื้นที่ว่างอย่างน้อย 3 GB หากอัปเดตทับไม่ได้ ให้สำรองเซฟก่อนถอนการติดตั้ง
+2. ดาวน์โหลดเกมตัวอย่าง **Sun Catcher** ของโครงการ [Windows 64 บิต](https://github.com/shio-end/Emulator-ByShio/raw/refs/heads/main/tools/d3d9/SunCatcher-x86_64.exe) หรือ [Windows 32 บิต](https://github.com/shio-end/Emulator-ByShio/raw/refs/heads/main/tools/d3d9/SunCatcher-i686.exe) ไฟล์เกมแยกจาก APK ใช้ Direct3D 9 มาตรฐาน [ดูซอร์สเกม](tools/d3d9/SunCatcher.c)
+3. แตะ **เพิ่มเกม · EXE หรือ ZIP** แล้วเลือกไฟล์เกม เมื่อหน้าต่างยืนยันปรากฏ ให้เลือก **ลองใช้ GPU** และแตะ **เปิด** ครั้งแรกอาจใช้เวลาหลายนาที
+4. กด **SPACE** เพื่อเริ่ม ใช้ **← →** เลื่อนวงแหวนไปรับผลึกทอง เก็บให้ครบ 10 ชิ้นก่อนพลาด 3 ครั้ง **SPACE** หรือ **Enter** ใช้พัก เล่นต่อ และเริ่มรอบใหม่
+5. หากเกมเปิดไม่ได้หรือภาพไม่ถูกต้อง กด **ออก** แล้วเปิดเกมจากคลังโดยไม่เลือก GPU เพื่อใช้ WineD3D ไม่ต้องนำเข้าใหม่
+
+**ข้อจำกัดของ GPU** รองรับเฉพาะคำสั่ง Direct3D 9 บางส่วนสำหรับสามเหลี่ยมสีพื้น ไม่รองรับเกมส่วนใหญ่ที่ใช้ภาพพื้นผิว เชดเดอร์ หรือบัฟเฟอร์รูปแบบอื่น เกมอาจปิดตัวเมื่อเรียกคำสั่งที่ไม่รองรับ จึงควรสำรองเซฟก่อนลอง โหมดนี้ไม่เปิดอัตโนมัติและจะไม่แทนที่ d3d9.dll ของเกม [รายละเอียดทางเทคนิคและผลวัด](docs/gpu-08.md)
+
+## อ่านแถบสถานะขณะเล่น
+
+- **FPS** นับเฟรมที่ Shio ส่งให้ระบบแสดงผลต่อวินาที อัปเดตทุกวินาที ไม่ใช่ตัวนับภายในเกม เมื่อภาพนิ่งอาจลดลงถึงศูนย์
+- **RAM ว่าง** คือหน่วยความจำที่ Android ระบุว่ายังใช้ได้ทั้งเครื่อง **แบต** คืออุณหภูมิแบตเตอรี่ ไม่ใช่อุณหภูมิ CPU หรือ GPU ค่าทั้งสองอัปเดตทุก 5 วินาที เครื่องที่ไม่มีข้อมูลอุณหภูมิจะแสดงขีด
+- แตะแถบเพื่อย่อให้เหลือ FPS หรือแตะอีกครั้งเพื่อแสดงทั้งหมด สีส้มหมายถึงระบบมีแรมเหลือน้อยหรือมีสัญญาณเตือนความร้อน
+
+## เลือกโหมดการเล่น
+
+- **เล่น Night Relay · OpenGL ES** ให้ Android วาดฉาก 3D จากข้อมูลสามเหลี่ยมของเกม Windows โดยตรง ตัวเกมยังทำงานผ่าน Wine และ Box64 ปุ่มนี้ใช้เส้นทางเฉพาะของ Night Relay ที่มาพร้อมแอป หากภาพไม่ขึ้น ให้ลอง **เล่น Night Relay · DirectX 9**
 - **แรมเกม · อัตโนมัติ** เลือกโหมดตามอุปกรณ์และสถานะตอนเปิดเกม สำหรับเกมที่นำเข้า โหมดแรมต่ำใช้จอเสมือน 800×480 ส่วนโหมดมาตรฐานใช้ 960×540 หากเมนูถูกตัด ให้บันทึกเกม กดออก เลือกมาตรฐาน แล้วเปิดเกมใหม่ แอปจำตัวเลือกไว้สำหรับครั้งถัดไป
 - **Night Relay** ใช้ 640×360 เสมอ การเลือกแรมต่ำจะลดความถี่การขอภาพ ส่วนการแสดงผลแบบ DirectX 9 ใช้ RGB565 ในโหมดประหยัด อาจเห็นแถบสีบริเวณไล่ระดับ
 - หากเครื่องร้อนหรือเหลือแรมน้อย Shio จะลดความถี่การรับภาพขณะเล่น เมื่อเครื่องกลับสู่ปกติอย่างต่อเนื่อง แอปจะค่อย ๆ เพิ่มความถี่กลับโดยไม่ต้องเปิดเกมใหม่ เมื่อสลับไปแอปอื่น Shio หยุดขอภาพ แต่เกมที่นำเข้าอาจทำงานต่อ ให้บันทึกแล้วกด **ออก** เพื่อคืนแรม
@@ -30,7 +46,7 @@ Night Relay เป็นเกม Windows x64 ของโครงการ เ
 - ปุ่มลูกศรกดค้างและกดพร้อมกันได้ แตะ **WASD** เพื่อสลับรูปแบบการเดิน มีปุ่ม Ctrl, E, Space, Enter, Esc และส่งข้อความด้วย ⌨ แตะบนภาพเพื่อคลิกเมาส์ กดค้างเพื่อคลิกขวา หากเกมไม่รับปุ่ม ให้ลองแตะบนหน้าต่างเกมก่อน
 - แนะนำให้ทดลองเกม DirectX 9 รุ่นเก่าแบบออฟไลน์ เลือกโหมดหน้าต่างที่ 640×480 หรือขนาดที่พอดีกับจอเสมือนที่เลือก ตั้งรายละเอียดต่ำ ปิดเงาและเอฟเฟกต์หนัก ๆ บันทึกเกมก่อนกด **ออก** การหยุด Wine ทันทีอาจทำให้ข้อมูลสูญหาย
 
-**ขอบเขตเกมที่นำเข้า** WineD3D แปลง Direct3D เป็น OpenGL แล้วใช้ Mesa llvmpipe วาดด้วย CPU ภายใน Xvfb ขนาด 800×480 หรือ 960×540 ประสิทธิภาพขึ้นกับอุปกรณ์และเกม ไม่มีการเร่งผ่าน GPU โดยตรง ไม่มี DXVK หรือเสียง ยังไม่ยืนยัน DirectX 10–12 เกมที่ต้องใช้บริการออนไลน์ ระบบป้องกันการโกง ตัวติดตั้ง หรือไลบรารีเพิ่มเติมอาจเปิดไม่ได้ Shio ไม่ขอสิทธิ์อินเทอร์เน็ตหรือเข้าถึงไฟล์ทั้งเครื่อง
+**โหมดปกติของเกมที่นำเข้า** WineD3D แปลง Direct3D เป็น OpenGL แล้วใช้ Mesa llvmpipe วาดด้วย CPU ภายใน Xvfb ขนาด 800×480 หรือ 960×540 ประสิทธิภาพขึ้นกับอุปกรณ์และเกม ไม่มีการเร่งผ่าน GPU โดยตรง ไม่มี DXVK หรือเสียง ยังไม่ยืนยัน DirectX 10–12 เกมที่ต้องใช้บริการออนไลน์ ระบบป้องกันการโกง ตัวติดตั้ง หรือไลบรารีเพิ่มเติมอาจเปิดไม่ได้ Shio ไม่ขอสิทธิ์อินเทอร์เน็ตหรือเข้าถึงไฟล์ทั้งเครื่อง
 
 **การอัปเดต** ลายเซ็น APK ทดสอบอาจต่างจากรุ่นที่ติดตั้งไว้ หาก Android ขอให้ถอนการติดตั้ง สำรองข้อมูลก่อน เพราะการถอนแอปจะลบเกมและเซฟภายใน Shio
 
@@ -101,6 +117,7 @@ bash tools/runtime/loader.sh  # x86-64 Linux
 bash tools/runtime/build.sh   # ARM64 Linux
 python3 tools/sample.py
 python3 tools/test_bridge.py
+python3 tools/d3d9/test_session.py
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -108,3 +125,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Running Gradle alone on a clean tree produces a small developer build with only the Kotlin interpreter. To replace any runtime component or rebuild it from source, see [notices and sources](tools/runtime/NOTICE.md), [Linux build](tools/runtime/install.sh), [Android package checksums](tools/runtime/android.sha256) and [packaging](tools/runtime/package.py). The full APK contains the Debian source index in assets/runtime/packages.tsv and license files under assets/runtime and inside system.zip.
 
 The Windows game can be rebuilt with `CC=x86_64-w64-mingw32-gcc-posix sh tools/game/build.sh` (GCC 14.2, binutils 2.44). Rebuild both the bundled game and the extra 32-bit test fixture with `CC=x86_64-w64-mingw32-gcc-posix CC32=i686-w64-mingw32-gcc-posix sh tools/game/build.sh --both`. The ARM64 workflow exercises Direct3D 9, the dedicated Relay scene stream, a 32-bit game at 800×480, and Wine Notepad in a Debian container. Android tests check each renderer before and after the activity is hidden and verify game controls. Android automation uses a separate x86-64 APK with debug logging enabled only for that test. These checks do not verify the ARM64 Android path on physical Xiaomi or POCO hardware.
+
+
+Build the two Windows adapters and standalone sample EXEs with `sh tools/d3d9/build.sh` using MinGW-w64 GCC 14.2 POSIX for x86_64 and i686. The APK embeds both adapters. The two Sun Catcher executables stay outside the APK. The Android smoke test imports a standalone EXE through the system document picker.
