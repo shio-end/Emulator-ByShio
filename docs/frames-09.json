@@ -1,0 +1,79 @@
+{
+  "wine": [
+    {
+      "changed": 107,
+      "latency_ms": 6.904196998220868,
+      "bridge_rss_mib": 14.859375,
+      "stack_pss_mib": 363.447265625,
+      "cpu_ms_per_poll": 5.750000000000001,
+      "mean_bytes": 60361.40186915888
+    },
+    {
+      "changed": 103,
+      "latency_ms": 6.049939001968596,
+      "bridge_rss_mib": 14.8359375,
+      "stack_pss_mib": 363.7216796875,
+      "cpu_ms_per_poll": 5.583333333333333,
+      "mean_bytes": 60392.320388349515
+    },
+    {
+      "changed": 101,
+      "latency_ms": 6.119001001934521,
+      "bridge_rss_mib": 14.79296875,
+      "stack_pss_mib": 364.55224609375,
+      "cpu_ms_per_poll": 4.750000000000001,
+      "mean_bytes": 60419.52475247525
+    }
+  ],
+  "gl": [
+    {
+      "changed": 115,
+      "latency_ms": 1.006013000733219,
+      "bridge_rss_mib": 13.0546875,
+      "stack_pss_mib": 203.0537109375,
+      "cpu_ms_per_poll": 0.5833333333333335,
+      "mean_bytes": 47404
+    },
+    {
+      "changed": 111,
+      "latency_ms": 0.5009250016883016,
+      "bridge_rss_mib": 13.04296875,
+      "stack_pss_mib": 202.8984375,
+      "cpu_ms_per_poll": 0.4166666666666667,
+      "mean_bytes": 47404
+    },
+    {
+      "changed": 112,
+      "latency_ms": 0.5426655006885994,
+      "bridge_rss_mib": 13.05078125,
+      "stack_pss_mib": 202.0361328125,
+      "cpu_ms_per_poll": 0.5000000000000001,
+      "mean_bytes": 47404
+    }
+  ],
+  "excluded_concurrent_wine": {
+    "changed": 114,
+    "latency_ms": 0.5362750016502105,
+    "bridge_rss_mib": 13.10546875,
+    "stack_pss_mib": 197.6708984375,
+    "cpu_ms_per_poll": 0.5833333333333334,
+    "mean_bytes": 47404
+  },
+  "sustained_gl": {
+    "changed": 4114,
+    "latency_ms": 0.529397999343928,
+    "bridge_rss_mib": 13.09765625,
+    "stack_pss_mib": 202.1982421875,
+    "cpu_ms_per_poll": 0.42,
+    "mean_bytes": 47807.22800194458,
+    "polls": 4500,
+    "seconds": 185.05154475400195,
+    "restarts": 23,
+    "pss_mib": {
+      "first": 203.189453125,
+      "last": 202.1982421875,
+      "peak": 203.189453125,
+      "samples": 225
+    }
+  }
+}
