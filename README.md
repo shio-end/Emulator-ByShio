@@ -1,36 +1,36 @@
-# Shio 0.6.1 Alpha · ทดลองเล่นเกม Windows บน Android
+# Shio 0.7 Alpha · ทดลองเล่นเกม Windows บน Android
 
-[ดาวน์โหลดจาก GitHub Actions](https://github.com/shio-end/Emulator-ByShio/actions/workflows/android.yml) เข้าสู่ระบบ GitHub แล้วเลือกบิลด์ที่ผ่านจาก main ในหัวข้อ Artifacts แตะ **Shio-0.6.1-arm64.apk** สำหรับ Android 8 ขึ้นไปที่รองรับ ARM64 เช่น Xiaomi Pad 7 Pro และ POCO M6 Pro รุ่น 4G หรือ 5G
+[ดาวน์โหลดจาก GitHub Actions](https://github.com/shio-end/Emulator-ByShio/actions/workflows/android.yml) เข้าสู่ระบบ GitHub แล้วเลือกบิลด์ที่ผ่านจาก main ในหัวข้อ Artifacts แตะ **Shio-0.7-arm64.apk** สำหรับ Android 8 ขึ้นไปที่รองรับ ARM64 เช่น Xiaomi Pad 7 Pro และ POCO M6 Pro รุ่น 4G หรือ 5G
 
-## ลดการใช้แรมใน 0.6.1
+## เลือกโหมดใน 0.7
 
-- **Night Relay** ส่งภาพที่ความละเอียดจริงของเกม 640×360 แล้วขยายตามหน้าจอ Android เกมที่นำเข้ากับโปรแกรม Windows ยังใช้จอเสมือน 960×540 เพื่อให้หน้าต่างเดิมเปิดได้
-- **Eco** ทำงานอัตโนมัติบน POCO M6 Pro และเมื่อเครื่องมีหน่วยความจำเหลือน้อยตอนเริ่มเกม ลดบิตสีเป็น RGB565 ซึ่งอาจเห็นแถบสีในบริเวณไล่ระดับ ตั้งช่วงวาดภาพ Night Relay และช่วงขอภาพไว้ที่ 50 มิลลิวินาที เครื่องอื่นที่ใช้โหมดปกติตั้งไว้ที่ 33 มิลลิวินาที
-- แอปใช้บัฟเฟอร์รับและถอดรหัสภาพซ้ำ ลดการขอภาพเมื่อภาพนิ่งและหยุดขอภาพเมื่อหน้าจอเกมอยู่เบื้องหลัง เกมที่นำเข้ายังอาจทำงานต่อและใช้แรมอยู่ ให้บันทึกเกมแล้วกด **ออก** เมื่อต้องการคืนหน่วยความจำ
-- เมื่อนำเข้า EXE หรือ ZIP แอปอ่านเฉพาะส่วนหัวและตารางเซกชันเพื่อตรวจชนิด EXE ยังคัดลอกไฟล์เกมครบเหมือนเดิม
-- [ผลวัดและวิธีทดสอบ](docs/memory.md) ใช้ Night Relay บน Linux x86-64 ยังไม่มีผลวัดจาก Xiaomi Pad 7 Pro หรือ POCO M6 Pro เครื่องจริง
+- **เล่น Night Relay · OpenGL ES** ให้ Android วาดฉาก 3D จากข้อมูลสามเหลี่ยมของเกม Windows โดยตรง ตัวเกมยังทำงานผ่าน Wine และ Box64 ทางเลือกนี้ใช้ได้เฉพาะ Night Relay ที่มาพร้อมแอป หากภาพไม่ขึ้น ให้ลอง **เล่น Night Relay · DirectX 9**
+- **แรมเกม · อัตโนมัติ** เลือกโหมดตามอุปกรณ์และสถานะตอนเปิดเกม สำหรับเกมที่นำเข้า โหมดแรมต่ำใช้จอเสมือน 800×480 ส่วนโหมดมาตรฐานใช้ 960×540 หากเมนูถูกตัด ให้บันทึกเกม กดออก เลือกมาตรฐาน แล้วเปิดเกมใหม่ แอปจำตัวเลือกไว้สำหรับครั้งถัดไป
+- **Night Relay** ใช้ 640×360 เสมอ การเลือกแรมต่ำจะลดความถี่การขอภาพ ส่วนการแสดงผลแบบ DirectX 9 ใช้ RGB565 ในโหมดประหยัด อาจเห็นแถบสีบริเวณไล่ระดับ
+- หากเครื่องร้อนหรือเหลือแรมน้อย Shio จะลดความถี่การรับภาพขณะเล่น เมื่อเครื่องกลับสู่ปกติอย่างต่อเนื่อง แอปจะค่อย ๆ เพิ่มความถี่กลับโดยไม่ต้องเปิดเกมใหม่ เมื่อสลับไปแอปอื่น Shio หยุดขอภาพ แต่เกมที่นำเข้าอาจทำงานต่อ ให้บันทึกแล้วกด **ออก** เพื่อคืนแรม
+- [ผลวัดหน่วยความจำรุ่น 0.7](docs/memory-07.md) และ [ผลรุ่น 0.6.1](docs/memory.md) วัดบน Linux x86-64 ยังไม่มีผลจาก Xiaomi Pad 7 Pro หรือ POCO M6 Pro เครื่องจริง
 
 ## เล่นเกมแรก
 
 1. เผื่อพื้นที่ว่างอย่างน้อย 3 GB นอกเหนือจากขนาดไฟล์เกม แล้วติดตั้ง APK เพียงแอปเดียว ไม่ต้องใช้ Termux หรือ root
-2. แตะ **เล่น Night Relay · DirectX 9** ครั้งแรก Shio จะเตรียม Wine ให้อัตโนมัติ อาจใช้เวลาหลายนาที เปิดแอปค้างไว้จนเห็นฉากเกม
+2. แตะ **เล่น Night Relay · OpenGL ES** หรือ **เล่น Night Relay · DirectX 9** ครั้งแรก Shio จะเตรียม Wine ให้อัตโนมัติ อาจใช้เวลาหลายนาที เปิดแอปค้างไว้จนเห็นฉากเกม
 3. แตะ **SPACE** เพื่อออกตัว ใช้ ◀ และ ▶ เปลี่ยนเลน เก็บคริสตัลสีฟ้า หลบแผงสีแดง พยายามผ่าน 36 ด่านก่อนพลังชีวิตหมด
 4. แตะ **SPACE** ระหว่างเล่นเพื่อเปิดโล่ชั่วคราว ใช้คริสตัลเติมพลังโล่ แตะ **Enter** เพื่อพักหรือเล่นต่อ เมื่อจบเกมใช้ **SPACE** เริ่มรอบใหม่
 
 ![ภาพจากเกม Night Relay ที่รันบน Wine บน Linux](docs/night-relay.png)
 
-Night Relay เป็นเกม Windows x64 ของโครงการ ใช้ Direct3D 9 วาดโมเดลสามมิติ มีระบบความลึกของภาพและกล้องมุมมองบุคคลที่สาม เกมใช้ Wine และ Box64 ใน APK เต็ม ไฟล์ [Relay.exe](app/src/main/assets/Relay.exe) มี [ซอร์สโค้ด C](tools/game/relay.c) และ [สคริปต์ประกอบเกม](tools/game/build.sh) สำหรับ MinGW-w64
+Night Relay เป็นเกม Windows x64 ของโครงการ เลือกวาดโมเดลสามมิติผ่าน Direct3D 9 หรือ OpenGL ES ได้ มีระบบความลึกของภาพและกล้องมุมมองบุคคลที่สาม เกมใช้ Wine และ Box64 ใน APK เต็ม ไฟล์ [Relay.exe](app/src/main/assets/Relay.exe) มี [ซอร์สโค้ด C](tools/game/relay.c) และ [สคริปต์ประกอบเกม](tools/game/build.sh) สำหรับ MinGW-w64
 
-**ผลทดสอบตระกูล 0.6** บน Linux ARM64 ผ่าน Box64 เกม Night Relay ทั้งรุ่น 64 บิตที่มากับแอปและรุ่น 32 บิตที่เปิดจากโฟลเดอร์เกมแสดงฉาก 3D เริ่มเล่น เปลี่ยนเลน ใช้โล่ และพักเกมได้ รุ่น 32 บิตใช้ WoW64 ที่ยังอยู่ระหว่างทดลอง ส่วนการทดสอบบน Android ใช้เครื่องจำลอง x86-64 และเกม 64 บิต ยังไม่ได้วัดความเร็วหรือทดสอบบน Xiaomi และ POCO เครื่องจริง
+**การทดสอบ** บน Linux ARM64 ผ่าน Box64 เกม Night Relay ทั้งรุ่น 64 บิตที่มากับแอปและรุ่น 32 บิตที่เปิดจากโฟลเดอร์เกมแสดงฉาก 3D เริ่มเล่น เปลี่ยนเลน ใช้โล่ และพักเกมได้ รุ่น 32 บิตใช้ WoW64 ที่ยังอยู่ระหว่างทดลอง ส่วนการทดสอบบน Android ใช้เครื่องจำลอง x86-64 และเกม 64 บิต ยังไม่ได้วัดความเร็วหรือทดสอบบน Xiaomi และ POCO เครื่องจริง
 
 ## เพิ่มเกมของคุณ
 
 - แตะ **เพิ่มเกม · EXE หรือ ZIP** เลือกเกม Windows แบบพกพา x86 หรือ x64 หากมีไฟล์ DLL หรือโฟลเดอร์ข้อมูล ให้นำเข้าทั้งโฟลเดอร์ในรูปแบบ ZIP โดยรักษาโครงสร้างเดิม รองรับ ZIP ปกติแบบไม่เข้ารหัส ขนาดหลังแตกไม่เกิน 1 GiB สูงสุด 4,096 รายการและ 32 ไฟล์ EXE
 - หากมีหลาย EXE ให้เลือกไฟล์เริ่มเกม แล้วกด **เปิด** เฉพาะเมื่อเชื่อถือเกมนั้น สำเนาเกมจะอยู่บนหน้าแรก แต่ละเกมมีพื้นที่ Wine แยกกันและอาจใช้พื้นที่เพิ่มหลายร้อย MB กด × ข้างเกมเพื่อลบสำเนาพร้อมเซฟและการตั้งค่าในเครื่อง ไฟล์ต้นฉบับยังอยู่
 - ปุ่มลูกศรกดค้างและกดพร้อมกันได้ แตะ **WASD** เพื่อสลับรูปแบบการเดิน มีปุ่ม Ctrl, E, Space, Enter, Esc และส่งข้อความด้วย ⌨ แตะบนภาพเพื่อคลิกเมาส์ กดค้างเพื่อคลิกขวา หากเกมไม่รับปุ่ม ให้ลองแตะบนหน้าต่างเกมก่อน
-- แนะนำให้ทดลองเกม DirectX 9 รุ่นเก่าแบบออฟไลน์ เลือกโหมดหน้าต่างที่ 640×480 หรือขนาดไม่เกิน 960×540 ตั้งรายละเอียดต่ำ ปิดเงาและเอฟเฟกต์หนัก ๆ บันทึกเกมก่อนกด **ออก** การหยุด Wine ทันทีอาจทำให้ข้อมูลสูญหาย
+- แนะนำให้ทดลองเกม DirectX 9 รุ่นเก่าแบบออฟไลน์ เลือกโหมดหน้าต่างที่ 640×480 หรือขนาดที่พอดีกับจอเสมือนที่เลือก ตั้งรายละเอียดต่ำ ปิดเงาและเอฟเฟกต์หนัก ๆ บันทึกเกมก่อนกด **ออก** การหยุด Wine ทันทีอาจทำให้ข้อมูลสูญหาย
 
-**ขอบเขตรุ่นทดลอง** WineD3D แปลง Direct3D เป็น OpenGL แล้วใช้ Mesa llvmpipe วาดด้วย CPU ภายใน Xvfb ขนาด 640×360 สำหรับ Night Relay และ 960×540 สำหรับเกมที่นำเข้า ประสิทธิภาพขึ้นกับอุปกรณ์และเกม ไม่มีการเร่งผ่าน GPU โดยตรง ไม่มี DXVK หรือเสียง ยังไม่ยืนยัน DirectX 10–12 เกมที่ต้องใช้บริการออนไลน์ ระบบป้องกันการโกง ตัวติดตั้ง หรือไลบรารีเพิ่มเติมอาจเปิดไม่ได้ Shio ไม่ขอสิทธิ์อินเทอร์เน็ตหรือเข้าถึงไฟล์ทั้งเครื่อง
+**ขอบเขตเกมที่นำเข้า** WineD3D แปลง Direct3D เป็น OpenGL แล้วใช้ Mesa llvmpipe วาดด้วย CPU ภายใน Xvfb ขนาด 800×480 หรือ 960×540 ประสิทธิภาพขึ้นกับอุปกรณ์และเกม ไม่มีการเร่งผ่าน GPU โดยตรง ไม่มี DXVK หรือเสียง ยังไม่ยืนยัน DirectX 10–12 เกมที่ต้องใช้บริการออนไลน์ ระบบป้องกันการโกง ตัวติดตั้ง หรือไลบรารีเพิ่มเติมอาจเปิดไม่ได้ Shio ไม่ขอสิทธิ์อินเทอร์เน็ตหรือเข้าถึงไฟล์ทั้งเครื่อง
 
 **การอัปเดต** ลายเซ็น APK ทดสอบอาจต่างจากรุ่นที่ติดตั้งไว้ หาก Android ขอให้ถอนการติดตั้ง สำรองข้อมูลก่อน เพราะการถอนแอปจะลบเกมและเซฟภายใน Shio
 
@@ -46,13 +46,13 @@ Night Relay เป็นเกม Windows x64 ของโครงการ ใ
 
 ## ทดลองบน Xiaomi และ POCO
 
-| เครื่อง | GPU ที่คาดตามรุ่น | Auto เมื่อมีทรัพยากรเพียงพอ |
+| เครื่อง | GPU ตามรุ่น | จอเกมนำเข้าเมื่อเลือกอัตโนมัติและแรมเพียงพอ |
 | --- | --- | --- |
-| Xiaomi Pad 7 Pro | Adreno 735 | Performance · 1280×720 · 60 FPS |
-| POCO M6 Pro 4G | Mali-G57 | Eco · 960×540 · 30 FPS |
-| POCO M6 Pro 5G | Adreno 613 | Eco · 960×540 · 30 FPS |
+| Xiaomi Pad 7 Pro | Adreno 735 | 960×540 |
+| POCO M6 Pro 4G | Mali-G57 | 800×480 |
+| POCO M6 Pro 5G | Adreno 613 | 800×480 |
 
-ตารางนี้เป็นค่าที่แนะนำสำหรับโปรไฟล์ โหมดเกมจะตั้งช่วงเวลาขอภาพ 50 มิลลิวินาทีเมื่อระบบแนะนำ Eco และ 33 มิลลิวินาทีสำหรับระดับอื่น ค่าที่ระบุในตารางไม่ได้แสดง FPS ที่วัดได้จริง
+เมื่อเล่นเกม แอปขอภาพทุก 33 มิลลิวินาทีในโหมดปกติ หรือ 50 มิลลิวินาทีในโหมดประหยัด ที่หน้าแรก ค่า FPS และความละเอียดของโปรไฟล์ Auto ใช้กับชุดทดสอบ Linux ที่ส่งออก ส่วนปุ่ม **แรมเกม** ใช้กับการเล่นใน Shio
 
 1. ตรวจชื่อรุ่น ชิป GPU และ Vulkan ใน **อุปกรณ์ของคุณ** แอปอ่านชื่อ GPU จาก OpenGL ES เมื่อทำได้ และแสดงข้อมูลอ้างอิงเมื่ออ่านไม่ได้ รุ่นที่ระบุไม่ได้จะใช้ค่าทั่วไป
 2. แตะ **ลองทดสอบ CPU** ควรเห็น EAX เท่ากับ 55 ใน 33 คำสั่ง และ 720 ใน 21 คำสั่ง
@@ -107,4 +107,4 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Running Gradle alone on a clean tree produces a small developer build with only the Kotlin interpreter. To replace any runtime component or rebuild it from source, see [notices and sources](tools/runtime/NOTICE.md), [Linux build](tools/runtime/install.sh), [Android package checksums](tools/runtime/android.sha256) and [packaging](tools/runtime/package.py). The full APK contains the Debian source index in assets/runtime/packages.tsv and license files under assets/runtime and inside system.zip.
 
-The Windows game can be rebuilt with `CC=x86_64-w64-mingw32-gcc-posix sh tools/game/build.sh` (GCC 14.2, binutils 2.44). Rebuild both the bundled game and the extra 32-bit test fixture with `CC=x86_64-w64-mingw32-gcc-posix CC32=i686-w64-mingw32-gcc-posix sh tools/game/build.sh --both`. The ARM64 workflow exercises Direct3D 9 rendering, starting, changing lanes and pausing, then opens the Wine Notepad command and transfers a standalone notepad.exe in a Debian container. Android automation uses a separate x86-64 APK with debug logging enabled only for that test. These checks do not verify the ARM64 Android path on physical Xiaomi or POCO hardware.
+The Windows game can be rebuilt with `CC=x86_64-w64-mingw32-gcc-posix sh tools/game/build.sh` (GCC 14.2, binutils 2.44). Rebuild both the bundled game and the extra 32-bit test fixture with `CC=x86_64-w64-mingw32-gcc-posix CC32=i686-w64-mingw32-gcc-posix sh tools/game/build.sh --both`. The ARM64 workflow exercises Direct3D 9, the dedicated Relay scene stream, a 32-bit game at 800×480, and Wine Notepad in a Debian container. Android tests check each renderer before and after the activity is hidden and verify game controls. Android automation uses a separate x86-64 APK with debug logging enabled only for that test. These checks do not verify the ARM64 Android path on physical Xiaomi or POCO hardware.

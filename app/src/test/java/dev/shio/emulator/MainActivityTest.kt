@@ -24,6 +24,24 @@ class MainActivityTest {
     }
 
     @Test @Config(sdk = [35], qualifiers = "th-rTH")
+    fun nightRelayRoutesAreSeparate() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        try {
+            for (gl in listOf(true, false)) {
+                val title = if (gl) R.string.relay_gl else R.string.relay
+                activity.window.decorView.findText(activity.getString(title))!!.performClick()
+                val intent = shadowOf(activity).nextStartedActivity
+                assertEquals(WineActivity::class.java.name, intent.component!!.className)
+                assertTrue(intent.getBooleanExtra("demo", false))
+                assertEquals(gl, intent.getBooleanExtra("gl", false))
+            }
+        } finally {
+            controller.pause().stop().destroy()
+        }
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "th-rTH")
     fun thaiDemoAndPicker() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
