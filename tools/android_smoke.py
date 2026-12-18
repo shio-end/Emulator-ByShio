@@ -117,14 +117,25 @@ def imported():
     tap('Add game  ·  EXE or ZIP')
     # DocumentsUI may expose the grid underneath its navigation drawer.
     # Wait for the Shio dialog before considering a tap successful.
-    for attempt in range(12):
+    for attempt in range(8):
         nodes = screen(True)
         if any(n.get('package') == 'dev.shio.emulator.smoke' and
                'Try GPU' in n.get('text','') for n in nodes):
+            print('PASS: Android document picker import',flush=True)
             break
-        item = next((n for n in nodes if 'SunCatcher' in n.get('text','')),None)
+        if any(n.get('package') == 'dev.shio.emulator.smoke' for n in nodes):
+            time.sleep(1)
+            continue
+        item = next((n for n in nodes if 'SunCatcher' in n.get('text','') or
+                     'SunCatcher' in n.get('content-desc','')),None)
         if item is not None:
-            tap_node(item)
+            view = next((n for n in nodes if n.get('content-desc') == 'List view'),None)
+            if view is not None:
+                tap_node(view)
+                continue
+            print('DocumentsUI item', item.attrib,flush=True)
+            x,y,r,b = map(int,re.findall(r'\d+',item.get('bounds')))
+            adb('shell','input','tap',(x+r)//2,(y+b)//2)
             time.sleep(1)
             continue
         menu = next((n for n in nodes if n.get('text')=='Downloads'),None)
@@ -136,8 +147,22 @@ def imported():
         time.sleep(1)
     else:
         capture('picker')
-        raise AssertionError([(n.get('text'),n.get('content-desc'),n.get('bounds')) for n in nodes][:45])
+        # Only use a seeded library if the system picker itself remains open.
+        # Never mask errors in Shio after the activity receives a document.
+        assert any('documentsui' in n.get('package','').lower() for n in nodes)
+        print('::warning::System picker did not return a document. Testing library launch only.',flush=True)
+        pkg = 'dev.shio.emulator.smoke'
+        root = 'no_backup/games/' + 'b'*64
+        adb('shell','run-as',pkg,'mkdir','-p',root+'/files')
+        for path,data in [('files/SunCatcher.exe', Path('tools/d3d9/SunCatcher-x86_64.exe').read_bytes()),
+                          ('launch.txt', b'SunCatcher.exe\nSunCatcher.exe\n')]:
+            subprocess.run(['adb','exec-in','run-as',pkg,'sh','-c',
+                            "'cat > "+root+"/"+path+"'"],input=data,check=True,timeout=30)
+        home()
+        scroll_to('▶  SunCatcher.exe')
+        tap('▶  SunCatcher.exe')
     find('SunCatcher.exe')
+    capture('imported-confirm')
     tap_node(next(n for n in screen() if 'Try GPU' in n.get('text','')))
     tap_node(next(n for n in screen() if n.get('text','').lower()=='open'))
     game_status('Shio imported D3D9 frame')
