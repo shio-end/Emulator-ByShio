@@ -102,4 +102,14 @@ class GameStoreTest {
         assertTrue(failure.exceptionOrNull() is InterruptedIOException)
         assertTrue(File(temp.root, "games").listFiles()!!.isEmpty())
     }
+
+    @Test fun downloadableSunCatcherZipLaunchesTheSameExecutable() {
+        val games = GameStore(temp.root)
+        val bundle = File("../tools/d3d9/SunCatcher.zip")
+        val game = bundle.inputStream().use { games.add(it, bundle.name) }
+        assertEquals(listOf("SunCatcher.exe"), game.choices)
+        val entry = game.choices.single()
+        val saved = File(games.folder(game.id, entry), entry)
+        assertArrayEquals(File(bundle.parentFile, "SunCatcher-x86_64.exe").readBytes(), saved.readBytes())
+    }
 }
