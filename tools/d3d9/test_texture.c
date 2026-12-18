@@ -29,6 +29,8 @@ static void draw(BOOL changed, DWORD rgba) {
     map[0]=0;
 }
 
+#include "test_buffers.h"
+
 int main(void) {
     WCHAR temp[MAX_PATH],path[MAX_PATH];
     CHECK(GetTempPathW(MAX_PATH,temp) && GetTempFileNameW(temp,L"sho",0,path));
@@ -79,6 +81,8 @@ int main(void) {
         CHECK(map[8]==0);
         map[0]=0;
     }
+    bufferTest(2,&p); bufferTest(4,&p);
+    puts("PASS: dynamic vertex and 16/32-bit index buffers, offsets, snapshots, bounds, reset and memory budget");
     IDirect3DDevice9_Release(dev);
     IDirect3D9_Release(api);
     UnmapViewOfFile(map);

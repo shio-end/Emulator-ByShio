@@ -1,7 +1,6 @@
 """Black-box smoke test for an English Android emulator with the debug APK installed."""
 from pathlib import Path
 from zipfile import ZipFile
-from tempfile import TemporaryDirectory
 from PIL import Image
 import re
 import subprocess
@@ -112,13 +111,14 @@ def tap_node(node):
 
 
 def imported():
-    with TemporaryDirectory() as tmp:
-        archive = Path(tmp)/'SunCatcher.zip'
-        with ZipFile(archive, 'w') as out:
-            out.write('tools/d3d9/SunCatcher-x86_64.exe', 'SunCatcher.exe')
-        adb('push',archive,'/sdcard/Download/SunCatcher.zip')
+    archive = Path('tools/d3d9/SunCatcher.zip')
+    with ZipFile(archive) as bundle:
+        assert bundle.read('SunCatcher.exe') == Path('tools/d3d9/SunCatcher-x86_64.exe').read_bytes()
+    adb('push',archive,'/sdcard/Download/SunCatcher.zip')
+    assert adb('exec-out','cat','/sdcard/Download/SunCatcher.zip') == archive.read_bytes()
     adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE',
         '-d','file:///sdcard/Download/SunCatcher.zip')
+    time.sleep(2)
     scroll_to('Add game  ·  EXE or ZIP')
     tap('Add game  ·  EXE or ZIP')
     # DocumentsUI may expose the grid underneath its navigation drawer.
@@ -130,6 +130,8 @@ def imported():
                'Try GPU' in n.get('text','') for n in nodes):
             print('PASS: Android document picker import',flush=True)
             break
+        if any('Could not import' in n.get('text','') for n in nodes):
+            raise AssertionError('Shio rejected the document from the system picker')
         if any(n.get('package') == 'dev.shio.emulator.smoke' for n in nodes):
             time.sleep(1)
             continue
@@ -147,6 +149,8 @@ def imported():
             print('DocumentsUI item',item.get('text'),item.get('bounds'),flush=True)
             x,y,r,b = map(int,re.findall(r'\d+',item.get('bounds')))
             taps += 1
+            if taps == 1:
+                capture('picker-contents')
             if taps == 2:
                 adb('shell','input','tap',650,(y+b)//2)
             elif taps == 3:

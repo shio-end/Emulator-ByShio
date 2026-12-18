@@ -344,11 +344,15 @@ class MainActivity : Activity() {
             val entry = runCatching {
                 val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                     ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Game"
+                if (packageName.endsWith(".smoke"))
+                    android.util.Log.d("ShioRuntime", "Picker returned $name, free bytes ${noBackupFilesDir.usableSpace}")
                 requireNotNull(contentResolver.openInputStream(uri)).use { stream ->
                     games.add(stream, name) { mib ->
                         runOnUiThread { addGame.text = getString(R.string.import_game, mib) }
                     }
                 }
+            }.onFailure {
+                if (packageName.endsWith(".smoke")) android.util.Log.e("ShioRuntime", "Game import failed", it)
             }.getOrNull()
             runOnUiThread {
                 if (isDestroyed || isFinishing) return@runOnUiThread
