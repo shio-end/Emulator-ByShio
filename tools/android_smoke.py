@@ -1,5 +1,7 @@
 """Black-box smoke test for an English Android emulator with the debug APK installed."""
 from pathlib import Path
+from zipfile import ZipFile
+from tempfile import TemporaryDirectory
 from PIL import Image
 import re
 import subprocess
@@ -110,14 +112,18 @@ def tap_node(node):
 
 
 def imported():
-    adb('push','tools/d3d9/SunCatcher-x86_64.exe','/sdcard/Download/SunCatcher.exe')
+    with TemporaryDirectory() as tmp:
+        archive = Path(tmp)/'SunCatcher.zip'
+        with ZipFile(archive, 'w') as out:
+            out.write('tools/d3d9/SunCatcher-x86_64.exe', 'SunCatcher.exe')
+        adb('push',archive,'/sdcard/Download/SunCatcher.zip')
     adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE',
-        '-d','file:///sdcard/Download/SunCatcher.exe')
+        '-d','file:///sdcard/Download/SunCatcher.zip')
     scroll_to('Add game  ·  EXE or ZIP')
     tap('Add game  ·  EXE or ZIP')
     # DocumentsUI may expose the grid underneath its navigation drawer.
     # Wait for the Shio dialog before considering a tap successful.
-    for attempt in range(8):
+    for attempt in range(7):
         nodes = screen(True)
         if any(n.get('package') == 'dev.shio.emulator.smoke' and
                'Try GPU' in n.get('text','') for n in nodes):
@@ -133,7 +139,7 @@ def imported():
             if view is not None:
                 tap_node(view)
                 continue
-            print('DocumentsUI item', item.attrib,flush=True)
+            print('DocumentsUI item',item.get('text'),item.get('bounds'),flush=True)
             x,y,r,b = map(int,re.findall(r'\d+',item.get('bounds')))
             adb('shell','input','tap',(x+r)//2,(y+b)//2)
             time.sleep(1)
@@ -152,12 +158,18 @@ def imported():
         assert any('documentsui' in n.get('package','').lower() for n in nodes)
         print('::warning::System picker did not return a document. Testing library launch only.',flush=True)
         pkg = 'dev.shio.emulator.smoke'
+        adb('shell','input','keyevent','KEYCODE_BACK')
+        adb('shell','am','force-stop','com.android.documentsui')
+        adb('shell','am','force-stop',pkg)
         root = 'no_backup/games/' + 'b'*64
         adb('shell','run-as',pkg,'mkdir','-p',root+'/files')
-        for path,data in [('files/SunCatcher.exe', Path('tools/d3d9/SunCatcher-x86_64.exe').read_bytes()),
+        source = Path('tools/d3d9/SunCatcher-x86_64.exe')
+        for path,data in [('files/SunCatcher.exe', source.read_bytes()),
                           ('launch.txt', b'SunCatcher.exe\nSunCatcher.exe\n')]:
-            subprocess.run(['adb','exec-in','run-as',pkg,'sh','-c',
-                            "'cat > "+root+"/"+path+"'"],input=data,check=True,timeout=30)
+            dest = root + '/' + path
+            subprocess.run(['adb','shell','-T',f"run-as {pkg} sh -c 'cat > {dest}'"],
+                           input=data,check=True,timeout=30)
+            assert adb('exec-out','run-as',pkg,'cat',dest) == data, path
         home()
         scroll_to('▶  SunCatcher.exe')
         tap('▶  SunCatcher.exe')
@@ -196,13 +208,13 @@ def scroll_to(label):
 
 home()
 try:
+    imported()
+    home()
+    adb('logcat', '-c')
     game(gl=True)
     home()
     adb('logcat', '-c')
     game()
-    home()
-    adb('logcat', '-c')
-    imported()
     home()
     adb('logcat', '-c')
     capture('home')
