@@ -123,7 +123,8 @@ def imported():
     tap('Add game  ·  EXE or ZIP')
     # DocumentsUI may expose the grid underneath its navigation drawer.
     # Wait for the Shio dialog before considering a tap successful.
-    for attempt in range(7):
+    taps = 0
+    for attempt in range(10):
         nodes = screen(True)
         if any(n.get('package') == 'dev.shio.emulator.smoke' and
                'Try GPU' in n.get('text','') for n in nodes):
@@ -131,6 +132,10 @@ def imported():
             break
         if any(n.get('package') == 'dev.shio.emulator.smoke' for n in nodes):
             time.sleep(1)
+            continue
+        confirm = next((n for n in nodes if n.get('text','').lower() in ('open','select','ok')),None)
+        if taps and confirm is not None:
+            tap_node(confirm)
             continue
         item = next((n for n in nodes if 'SunCatcher' in n.get('text','') or
                      'SunCatcher' in n.get('content-desc','')),None)
@@ -141,7 +146,15 @@ def imported():
                 continue
             print('DocumentsUI item',item.get('text'),item.get('bounds'),flush=True)
             x,y,r,b = map(int,re.findall(r'\d+',item.get('bounds')))
-            adb('shell','input','tap',(x+r)//2,(y+b)//2)
+            taps += 1
+            if taps == 2:
+                adb('shell','input','tap',650,(y+b)//2)
+            elif taps == 3:
+                adb('shell','input','keyevent','KEYCODE_DPAD_DOWN','KEYCODE_DPAD_CENTER')
+            elif taps == 4:
+                adb('shell','input','swipe',350,(y+b)//2,350,(y+b)//2,800)
+            else:
+                adb('shell','input','tap',(x+r)//2,(y+b)//2)
             time.sleep(1)
             continue
         menu = next((n for n in nodes if n.get('text')=='Downloads'),None)
@@ -180,16 +193,28 @@ def imported():
     game_status('Shio imported D3D9 frame')
     time.sleep(2)
     capture('imported-start')
-    tap('SPACE')
-    tap('→')
-    time.sleep(1)
+    game_buttons = {n.get('text'):n for n in screen()}
+    tap_node(game_buttons['SPACE'])
+    tap_node(game_buttons['→'])
+    time.sleep(.4)
     capture('imported-play')
     readings = [n.get('text') for n in screen() if 'FPS' in n.get('text','')]
     assert any(re.search(r'[1-9]\d* FPS',s) and 'RAM' in s and 'Battery' in s for s in readings), readings
-    with Image.open('screens/imported-play.png') as shot:
-        pixels = list(shot.convert('RGB').resize((180,320)).getdata())
-        assert sum(r>210 and g>110 and b<100 for r,g,b in pixels)>100
-        assert sum(r<100 and g>205 and b>180 for r,g,b in pixels)>20
+    # Restrict color checks to the scene, excluding Android's controls and meter.
+    # The striped sun blends to peach when the screenshot is downsampled.
+    for stage in ('start','play'):
+        with Image.open('screens/imported-' + stage + '.png') as shot:
+            image = shot.convert('RGB').resize((180,320))
+            sun = image.crop((60,112,120,140))
+            assert sum(r>220 and g>90 and b<190 for r,g,b in sun.getdata())>200, stage
+            ring = image.crop((0,164,180,200))
+            xs = [i%180 for i,(r,g,b) in enumerate(ring.getdata()) if r<100 and g>205 and b>180]
+            assert len(xs)>50, stage
+            center = sum(xs)/len(xs)
+            if stage == 'start':
+                assert 80<center<100, center
+            else:
+                assert center>115, center
     print('PASS: imported D3D9 game, OpenGL ES and live stats',readings,flush=True)
     tap('Exit')
     adb('shell','input','keyevent','KEYCODE_DPAD_RIGHT')
