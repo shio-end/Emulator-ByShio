@@ -237,11 +237,14 @@ internal class SceneSurface(context: Context, private val size: DesktopSize,
                 glEnable(GL_CULL_FACE)
                 glFrontFace(if (flags and 16 != 0) GL_CCW else GL_CW)
             } else glDisable(GL_CULL_FACE)
-            data.position(offset + 80)
+            val indexed = flags and D3DFrames.INDEXED != 0
+            val vertices = if (indexed) data.getInt(offset + 80) else count
+            val base = offset + if (indexed) 84 else 80
+            data.position(base)
             glVertexAttribPointer(0, if (flat) 4 else 3, GL_FLOAT, false, stride, data)
             if (flags and 128 == 0) {
                 glEnableVertexAttribArray(1)
-                data.position(offset + 80 + if (flat) 16 else 12)
+                data.position(base + if (flat) 16 else 12)
                 glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, true, stride, data)
             } else {
                 glDisableVertexAttribArray(1)
@@ -249,7 +252,7 @@ internal class SceneSurface(context: Context, private val size: DesktopSize,
             }
             if (binding != 0) {
                 glEnableVertexAttribArray(2)
-                data.position(offset + 80 + stride - 8)
+                data.position(base + stride - 8)
                 glVertexAttribPointer(2, 2, GL_FLOAT, false, stride, data)
                 bindTexture(scene, binding)
                 glUniform1i(textured, 1)
@@ -257,8 +260,12 @@ internal class SceneSurface(context: Context, private val size: DesktopSize,
                 glDisableVertexAttribArray(2)
                 glUniform1i(textured, 0)
             }
-            glDrawArrays(primitive, 0, count)
-            offset += 80 + stride * count
+            offset = base + stride * vertices
+            if (indexed) {
+                data.position(offset)
+                glDrawElements(primitive, count, GL_UNSIGNED_SHORT, data)
+                offset += D3DFrames.indexBytes(count)
+            } else glDrawArrays(primitive, 0, count)
         }
     }
 

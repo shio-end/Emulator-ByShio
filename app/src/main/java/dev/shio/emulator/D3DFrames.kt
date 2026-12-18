@@ -17,8 +17,31 @@ internal class D3DFrames {
         private set
 
     companion object {
+        const val INDEXED = 256
+        fun indexBytes(count: Int) = (count * 2 + 3) and -4
+
         fun stride(flags: Int) = (if (flags and 1 == 0) 12 else 16) +
             (if (flags and 128 == 0) 4 else 0) + (if (flags and 64 != 0) 8 else 0)
+    }
+
+    // A packed draw contains a vertex count, interleaved vertices and local
+    // unsigned 16-bit indices. Four-byte alignment keeps the next draw aligned.
+    private fun geometry(source: ByteBuffer, start: Int, flags: Int, count: Int, validate: Boolean): Int {
+        val step = stride(flags)
+        if (flags and INDEXED == 0) return count * step
+        require(source.limit() - start >= 4)
+        val vertices = source.getInt(start)
+        require(vertices in 1..48000)
+        val indices = start + 4 + vertices * step
+        val end = indices + indexBytes(count)
+        require(end <= source.limit())
+        if (validate) {
+            for (i in 0 until count) {
+                val index = source.getShort(indices + 2*i).toInt() and 0xffff
+                require(index < vertices)
+            }
+        }
+        return end - start
     }
 
     fun load(bytes: ByteArray, length: Int) {
@@ -42,7 +65,7 @@ internal class D3DFrames {
             val flags = source.getInt(offset + 4)
             val mode = source.getInt(offset + 8)
             val binding = source.getInt(offset + 12)
-            require(flags in 0..255 && flags and 48 != 48 && flags and 192 != 128)
+            require(flags in 0..511 && flags and 48 != 48 && flags and 192 != 128)
             require(mode in 4..6 && count in 3..48000 && (mode != 4 || count % 3 == 0))
             if (legacy) require(flags <= 47 && binding == 0)
             for (i in 0..15) require(source.getFloat(offset + 16 + 4*i).isFinite())
@@ -61,7 +84,7 @@ internal class D3DFrames {
                 } else require(sampled and bit != 0 || textures[slot] != null)
                 sampled = sampled or bit
             }
-            val size = stride(flags) * count
+            val size = geometry(source, offset, flags, count, true)
             compact += 80 + size
             offset += size
             require(offset <= length)
@@ -75,7 +98,8 @@ internal class D3DFrames {
         data.put(bytes, 0, 16)
         offset = start
         while (offset < length) {
-            val size = stride(source.getInt(offset + 4)) * source.getInt(offset)
+            val flags = source.getInt(offset + 4)
+            val count = source.getInt(offset)
             val binding = source.getInt(offset + 12)
             data.put(bytes, offset, 80)
             offset += 80
@@ -91,6 +115,7 @@ internal class D3DFrames {
                 texture.dirty = true
                 offset += 8 + w*h*4
             }
+            val size = geometry(source, offset, flags, count, false)
             data.put(bytes, offset, size)
             offset += size
         }

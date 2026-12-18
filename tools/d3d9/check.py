@@ -42,7 +42,7 @@ def frame(keys=None):
         while offset < n:
             count, flags, primitive, reserved = struct.unpack_from('<4I',data,offset)
             assert primitive == 4 and count % 3 == 0
-            kinds.append(flags & 193)
+            kinds.append(flags & 449)
             offset += 80
             if flags & 64:
                 draws += 1
@@ -55,12 +55,21 @@ def frame(keys=None):
                     assert data[offset+4*(20*128+4):offset+4*(20*128+5)] == bytes.fromhex('ff419dff')
                     offset += 128*128*4
                 assert uploads == 1
-                assert struct.unpack_from('<5f',data,offset) == struct.unpack_from('<5f',data,offset+60)
-                offset += count*20
             else:
                 assert reserved == 0
-                offset += count * (20 if flags & 1 else 16)
-        assert offset == n and kinds == [1,192,0,1]
+            if flags & 256:
+                vertices, = struct.unpack_from('<I',data,offset)
+                assert vertices == count//6*4 and vertices > 0
+                if flags & 64:
+                    assert vertices == 4 and struct.unpack_from('<f',data,offset+16)[0] == 0
+                offset += 4 + vertices*20
+                indices = struct.unpack_from('<%dH' % count,data,offset)
+                assert indices[:6] == (0,1,2,0,2,3) and max(indices) == vertices-1
+                offset += count*2
+            else:
+                assert count == 264
+                offset += count*16
+        assert offset == n and kinds == [257,448,0,257]
     return data
 
 
@@ -89,7 +98,7 @@ try:
     frame([])
     wait('2 - lane 3')
     assert uploads == 1 and draws >= 3
-    print('PASS: indexed textured road, one upload across',draws,'frames')
+    print('PASS: static and dynamic vertex buffers, shared quad indices, one texture upload across',draws,'frames')
     message(type='stop')
     assert proc.wait(timeout=15) == 0
     assert not (exe.parent/'d3d9.dll').is_symlink()

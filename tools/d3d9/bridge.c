@@ -50,8 +50,16 @@ static HRESULT WINAPI dquery(IDirect3DDevice9 *self,REFIID id,void **out) {
 static ULONG WINAPI add(IDirect3D9 *d) { return InterlockedIncrement(&refs); }
 static ULONG WINAPI release(IDirect3D9 *d) { return InterlockedDecrement(&refs); }
 static ULONG WINAPI dadd(IDirect3DDevice9 *d) { return InterlockedIncrement(&devices); }
-static ULONG WINAPI drelease(IDirect3DDevice9 *d) { return InterlockedDecrement(&devices); }
 #include "textures.h"
+#include "buffers.h"
+static ULONG WINAPI drelease(IDirect3DDevice9 *d) {
+    ULONG remaining=InterlockedDecrement(&devices);
+    if(!remaining) {
+        unbindBuffers();
+        texture(d,0,NULL);
+    }
+    return remaining;
+}
 static UINT WINAPI adapters(IDirect3D9 *d) { return 1; }
 static HRESULT WINAPI display(IDirect3D9 *d,UINT adapter,D3DDISPLAYMODE *out) {
     if(adapter || !out) return D3DERR_INVALIDCALL;
@@ -63,6 +71,7 @@ static HRESULT WINAPI caps(IDirect3D9 *d,UINT adapter,D3DDEVTYPE type,D3DCAPS9 *
     memset(out,0,sizeof(*out));
     out->DeviceType=type;
     out->DevCaps=D3DDEVCAPS_DRAWPRIMTLVERTEX|D3DDEVCAPS_HWTRANSFORMANDLIGHT;
+    out->DevCaps2=D3DDEVCAPS2_STREAMOFFSET;
     out->MaxPrimitiveCount=16000; out->MaxVertexIndex=47999;
     out->MaxStreams=1; out->MaxStreamStride=28;
     out->MaxTextureWidth=out->MaxTextureHeight=MAX_EDGE;
@@ -87,6 +96,7 @@ static HRESULT WINAPI reset(IDirect3DDevice9 *d,D3DPRESENT_PARAMETERS *p) {
     if(!width || !height || width>8192 || height>8192) return D3DERR_INVALIDCALL;
     flags=4|32|(p->EnableAutoDepthStencil?2:0);
     texture(d,0,NULL);
+    unbindBuffers();
     fvf=used=batches=sampled=sampler=0;
     for(int i=0;i<SLOTS;i++) if(pool[i]) pool[i]->dirty=TRUE;
     world=view=projection=identity;
@@ -159,20 +169,43 @@ static HRESULT WINAPI clear(IDirect3DDevice9 *d,DWORD count,const D3DRECT *rect,
     if(mask&D3DCLEAR_TARGET) memcpy(link->data+12,&color,4);
     return S_OK;
 }
+static DWORD readIndex(const BYTE *src,UINT step) {
+    DWORD index=0;
+    memcpy(&index,src,step);
+    return index;
+}
 static HRESULT emit(D3DPRIMITIVETYPE mode,UINT count,const void *v,UINT stride,
-                    const BYTE *indices,UINT indexSize,UINT base,UINT range) {
+                    const BYTE *indices,UINT indexSize,UINT base,UINT range,BOOL buffered) {
     if(!v || !count || !fvf) return D3DERR_INVALIDCALL;
     BOOL flat=(fvf&D3DFVF_XYZRHW)!=0;
     BOOL uv=(fvf&D3DFVF_TEX1)!=0;
     BOOL color=(fvf&D3DFVF_DIFFUSE)!=0;
-    UINT step=(flat?16:12)+(color?4:0)+(uv?8:0);
-    if(mode<4 || mode>6 || stride!=step || count>16000 || (bound && !uv)) unsupported();
-    UINT n=mode==D3DPT_TRIANGLELIST?3*count:count+2;
-    if(bound && bound->locked) return D3DERR_INVALIDCALL;
+    UINT n=vertexCount(mode,count);
+    if(!n || stride!=vertexSize() || (bound && !uv) || (bound && bound->locked))
+        return D3DERR_INVALIDCALL;
+    // A buffer draw points at MinVertexIndex including BaseVertexIndex. UP points at zero.
+    UINT first=0, span=0;
+    UINT size=stride*n;
+    UINT padded=(n*2+3)&~3u;
+    if(indices) {
+        DWORD lo=UINT32_MAX,hi=0;
+        for(UINT i=0;i<n;i++) {
+            DWORD idx=readIndex(indices+i*indexSize,indexSize);
+            if(idx<base || idx-base>=range) return D3DERR_INVALIDCALL;
+            if(idx<lo) lo=idx;
+            if(idx>hi) hi=idx;
+        }
+        // Keep dense meshes indexed, but expand sparse draws if that saves bytes.
+        UINT compact=4+(hi-lo+1)*stride+padded;
+        if(buffered && compact<size) {
+            first=lo; span=hi-lo+1; size=compact;
+        }
+    }
     UINT extra=bound && bound->dirty ? 8+bound->desc.Width*bound->desc.Height*4 : 0;
     start();
-    if(++batches>512 || used+sizeof(Batch)+extra+stride*n>CAPACITY) unsupported();
-    DWORD format=flags|(flat?1:0)|(uv?64:0)|(color?0:128);
+    if(batches>=512 || used+sizeof(Batch)+extra+size>CAPACITY) return D3DERR_INVALIDCALL;
+    ++batches;
+    DWORD format=flags|(flat?1:0)|(uv?64:0)|(color?0:128)|(span?256:0);
     DWORD binding=bound?(bound->slot|sampler|(extra?32:0)):0;
     Batch batch={n,format,mode,binding,flat?identity:multiply(multiply(world,view),projection)};
     memcpy(link->data+used,&batch,sizeof(batch)); used+=sizeof(batch);
@@ -181,25 +214,38 @@ static HRESULT emit(D3DPRIMITIVETYPE mode,UINT count,const void *v,UINT stride,
         if(extra) upload(bound);
     }
     if(!indices) {
-        memcpy(link->data+used,v,n*stride); used+=n*stride;
+        memcpy(link->data+used,v,size); used+=size;
+    } else if(span) {
+        memcpy(link->data+used,&span,4); used+=4;
+        memcpy(link->data+used,(const BYTE*)v+(first-base)*stride,span*stride); used+=span*stride;
+        for(UINT i=0;i<n;i++) {
+            WORD local=(WORD)(readIndex(indices+i*indexSize,indexSize)-first);
+            memcpy(link->data+used+i*2,&local,2);
+        }
+        if(n&1) memset(link->data+used+n*2,0,2);
+        used+=padded;
     } else {
         for(UINT i=0;i<n;i++) {
-            DWORD idx=0;
-            memcpy(&idx,indices+i*indexSize,indexSize);
-            if(idx<base || idx-base>=range || idx>=48000) unsupported();
-            memcpy(link->data+used,(const BYTE*)v+idx*stride,stride); used+=stride;
+            DWORD idx=readIndex(indices+i*indexSize,indexSize);
+            if(idx<base || idx-base>=range) unsupported();
+            memcpy(link->data+used,(const BYTE*)v+(idx-(buffered?base:0))*stride,stride);
+            used+=stride;
         }
     }
     return S_OK;
 }
 static HRESULT WINAPI draw(IDirect3DDevice9 *d,D3DPRIMITIVETYPE mode,UINT count,const void *v,UINT stride) {
-    return emit(mode,count,v,stride,NULL,0,0,0);
+    HRESULT hr=emit(mode,count,v,stride,NULL,0,0,0,FALSE);
+    setStream(d,0,NULL,0,0);
+    return hr;
 }
 static HRESULT WINAPI indexed(IDirect3DDevice9 *d,D3DPRIMITIVETYPE mode,UINT base,UINT range,
         UINT count,const void *indices,D3DFORMAT fmt,const void *v,UINT stride) {
     if(!indices || !range || base>=48000 || range>48000-base ||
        (fmt!=D3DFMT_INDEX16 && fmt!=D3DFMT_INDEX32)) return D3DERR_INVALIDCALL;
-    return emit(mode,count,v,stride,indices,fmt==D3DFMT_INDEX16?2:4,base,range);
+    HRESULT hr=emit(mode,count,v,stride,indices,fmt==D3DFMT_INDEX16?2:4,base,range,FALSE);
+    unbindBuffers();
+    return hr;
 }
 static HRESULT WINAPI present(IDirect3DDevice9 *d,const RECT *src,const RECT *dst,HWND window,const RGNDATA *dirty) {
     if(src || dst || dirty) return D3DERR_INVALIDCALL;
@@ -238,6 +284,7 @@ __declspec(dllexport) IDirect3D9 * WINAPI Direct3DCreate9(UINT sdk) {
         device.SetTransform=transform; device.SetFVF=setfvf; device.DrawPrimitiveUP=draw;
         device.SetTextureStageState=stage; device.DrawIndexedPrimitiveUP=indexed;
         initTextures();
+        initBuffers();
     }
     add(&factory); return &factory;
 }
