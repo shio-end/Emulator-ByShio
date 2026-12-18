@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.InputFilter
 import android.view.*
 import android.view.ViewGroup.LayoutParams.*
@@ -22,12 +23,49 @@ class WineActivity : Activity() {
     private var hasFrame = false
     private var size = DesktopSize.NORMAL
     private val useGl by lazy { demo && intent.getBooleanExtra("gl", false) }
+    private var importedGpu = false
+    private val frames = FrameCounter()
+    private var meter: TextView? = null
+    private var expanded = true
+    private var fps = 0
+    private var health: Health? = null
+    private fun updateStats() {
+        val view = meter ?: return
+        val info = health ?: return
+        val battery = info.batteryC?.let { getString(R.string.stats_celsius, it) } ?: "—"
+        val speed = getString(R.string.stats_fps, fps)
+        view.text = if (!expanded) speed else getString(R.string.stats_detail, speed,
+            info.availableMiB / 1024.0, battery)
+        view.setTextColor(if (info.pressure) Color.rgb(255, 193, 111) else mint)
+    }
+    private val meterTick = object : Runnable {
+        override fun run() {
+            if (channel == null || meter == null) return
+            fps = frames.sample(SystemClock.elapsedRealtime())
+            updateStats()
+            window.decorView.postDelayed(this, 1000L)
+        }
+    }
+    private fun watch() {
+        window.decorView.removeCallbacks(meterTick)
+        window.decorView.removeCallbacks(sampler)
+        if (performance == null) return
+        frames.reset(SystemClock.elapsedRealtime())
+        fps = 0
+        updateStats()
+        window.decorView.postDelayed(meterTick, 1000L)
+        window.decorView.postDelayed(sampler, 5000L)
+    }
+
     private var performance: GamePerformance? = null
     private val sampler = object : Runnable {
         override fun run() {
             val policy = performance ?: return
             val current = channel ?: return
-            current.setPacing(policy.sample(DeviceProbe.health(this@WineActivity)))
+            val info = DeviceProbe.health(this@WineActivity)
+            health = info
+            current.setPacing(policy.sample(info))
+            updateStats()
             window.decorView.postDelayed(this, 5000L)
         }
     }
@@ -69,6 +107,12 @@ class WineActivity : Activity() {
         if (intent.data == null && gameId == null) begin()
         else AlertDialog.Builder(this).setTitle(intent.getStringExtra("name"))
             .setMessage(if (game) R.string.game_risk else R.string.risk)
+            .apply {
+                if (gameId != null) setView(CheckBox(this@WineActivity).apply {
+                    setText(R.string.gpu_option)
+                    setOnCheckedChangeListener { _, enabled -> importedGpu = enabled }
+                })
+            }
             .setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
             .setOnCancelListener { finish() }
             .setPositiveButton(R.string.approve) { _, _ -> begin() }.show()
@@ -77,9 +121,10 @@ class WineActivity : Activity() {
     private fun begin() {
         val entry = intent.getStringExtra("entry")
         val request = gameId?.let { JSONObject().put("app", "library").put("id", it)
-            .put("path", entry).toString() }
+            .put("path", entry).put("gpu", importedGpu).toString() }
         val memory = GameMemory.read(getSharedPreferences("games", MODE_PRIVATE).getString(GameMemory.KEY, null))
         val health = DeviceProbe.health(this)
+        this.health = health
         val compact = game && memory.compact(DeviceProbe.device(this), health)
         val eco = game && (compact || health.pressure)
         size = when {
@@ -92,12 +137,24 @@ class WineActivity : Activity() {
         val connection = WineChannel(demo, request, delay)
         channel = connection
         desktop(eco)
-        if (game) window.decorView.postDelayed(sampler, 5000L)
+        watch()
         worker.execute {
             var temp: File? = null
-            var result = R.string.wine_error
+            var result = if (importedGpu) R.string.gpu_failure else R.string.wine_error
             try {
                 val gameDir = gameId?.let { GameStore(noBackupFilesDir).folder(it, requireNotNull(entry)) }
+                val adapter = if (importedGpu) {
+                    val exe = File(requireNotNull(gameDir), requireNotNull(entry))
+                    val machine = java.io.DataInputStream(exe.inputStream()).use {
+                        PeImage.gameMachine(it, exe.length())
+                    }
+                    val arch = when (machine) {
+                        Machine.X86 -> "i686"
+                        Machine.X64 -> "x86_64"
+                        else -> error("Unsupported D3D9 architecture")
+                    }
+                    assets.open("runtime/shio9-$arch.dll").use { it.readBytes() }
+                } else null
                 val hash = if (demo) {
                     val file = File.createTempFile("relay-", ".exe", cacheDir)
                     temp = file
@@ -129,7 +186,7 @@ class WineActivity : Activity() {
                     starting.setText(R.string.connecting)
                 }
                 var first = true
-                connection.run(temp, hash, OfflineRuntime.start(this, root, gameDir, size, eco, useGl)) { bytes, length ->
+                connection.run(temp, hash, OfflineRuntime.start(this, root, gameDir, size, eco, useGl), adapter) { bytes, length ->
                     if (channel === connection) {
                         glScreen?.show(bytes, length) ?: (screen as FrameSurface).show(bytes, length)
                         if (first) {
@@ -143,7 +200,7 @@ class WineActivity : Activity() {
                         }
                     }
                 }
-                result = R.string.finished
+                result = if (first && importedGpu) R.string.gpu_failure else R.string.finished
             } catch (_: OfflineRuntime.NoSpace) {
                 result = R.string.no_space
             } catch (_: OfflineRuntime.Missing) {
@@ -185,12 +242,21 @@ class WineActivity : Activity() {
             fitsSystemWindows = true
             orientation = LinearLayout.VERTICAL
         }
+        if (game) {
+            meter = label("", 13f, mint).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(3), dp(4), dp(3))
+                setBackgroundColor(ink)
+                setOnClickListener { expanded = !expanded; updateStats() }
+                root.addView(this, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            }
+        }
         val panel = FrameLayout(this)
-        screen = if (useGl) {
-            SceneSurface(this) {
-                if (!isDestroyed && !isFinishing) stop(getString(R.string.gl_error))
+        screen = if (useGl || importedGpu) {
+            SceneSurface(this, size, importedGpu, frames) {
+                if (!isDestroyed && !isFinishing) stop(getString(if (importedGpu) R.string.gpu_failure else R.string.gl_error))
             }.also { glScreen = it }
-        } else FrameSurface(this, size, eco)
+        } else FrameSurface(this, size, eco, frames)
         screen.contentDescription = "Wine"
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
@@ -263,11 +329,11 @@ class WineActivity : Activity() {
         super.onStart()
         glScreen?.onResume()
         channel?.visible(true)
-        window.decorView.removeCallbacks(sampler)
-        if (performance != null) window.decorView.postDelayed(sampler, 5000L)
+        watch()
     }
 
     override fun onStop() {
+        window.decorView.removeCallbacks(meterTick)
         window.decorView.removeCallbacks(sampler)
         channel?.visible(false)
         glScreen?.onPause()
@@ -292,6 +358,7 @@ class WineActivity : Activity() {
     }
 
     override fun onDestroy() {
+        window.decorView.removeCallbacks(meterTick)
         window.decorView.removeCallbacks(sampler)
         channel?.close()
         channel = null

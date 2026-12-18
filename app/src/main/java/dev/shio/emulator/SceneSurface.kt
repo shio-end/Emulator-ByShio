@@ -41,10 +41,15 @@ internal class RelayGeometry {
     }
 }
 
-/** An opt-in GLES renderer for Relay.exe. The game logic and input still run through Wine. */
-internal class SceneSurface(context: Context, private val fail: () -> Unit) :
+/** Android supplies the shaders for both the bundled game and imported D3D9 geometry. */
+internal class SceneSurface(context: Context, private val size: DesktopSize,
+    imported: Boolean, private val frames: FrameCounter, private val fail: () -> Unit) :
     GLSurfaceView(context), GLSurfaceView.Renderer {
     private val scene = RelayGeometry()
+    private val d3d = if (imported) D3DFrames() else null
+    private var matrix = 0
+    private var extent = 0
+    private val transform = FloatArray(16)
     private var program = 0
     private var mode = 0
     private var failed = false
@@ -54,17 +59,17 @@ internal class SceneSurface(context: Context, private val fail: () -> Unit) :
         setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         setRenderer(this)
         renderMode = RENDERMODE_WHEN_DIRTY
-        holder.setFixedSize(640, 360)
+        holder.setFixedSize(size.w, size.h)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = MeasureSpec.getSize(heightMeasureSpec)
-        setMeasuredDimension(minOf(w, h * 16 / 9), minOf(h, w * 9 / 16))
+        setMeasuredDimension(minOf(w, h * size.w / size.h), minOf(h, w * size.h / size.w))
     }
 
     fun show(bytes: ByteArray, length: Int) {
-        synchronized(scene) { scene.load(bytes, length) }
+        synchronized(scene) { d3d?.load(bytes, length) ?: scene.load(bytes, length) }
         requestRender()
     }
 
@@ -88,13 +93,21 @@ internal class SceneSurface(context: Context, private val fail: () -> Unit) :
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         try {
             val vertex = shader(GL_VERTEX_SHADER, """
-                attribute vec3 p;
+                attribute vec4 p;
+                uniform mat4 mvp;
+                uniform vec2 extent;
                 attribute vec4 color;
                 uniform int world;
                 varying lowp vec4 tint;
                 void main() {
                     tint = color.bgra;
-                    if (world == 1) {
+                    if (world == 2) {
+                        vec4 q = mvp * p;
+                        gl_Position = vec4(q.xy, 2.0*q.z-q.w, q.w);
+                    } else if (world == 3) {
+                        vec2 xy = 2.0*p.xy/extent - 1.0;
+                        gl_Position = vec4(xy.x, -xy.y, 2.0*p.z-1.0, 1.0);
+                    } else if (world == 1) {
                         float z = p.z + 0.20;
                         gl_Position = vec4(0.88*p.x, 1.56444*(p.y-2.9), 1.008*z-1.0, z);
                     } else {
@@ -118,6 +131,8 @@ internal class SceneSurface(context: Context, private val fail: () -> Unit) :
             val ok = IntArray(1)
             glGetProgramiv(program, GL_LINK_STATUS, ok, 0)
             check(ok[0] == GL_TRUE) { glGetProgramInfoLog(program) }
+            matrix = glGetUniformLocation(program, "mvp")
+            extent = glGetUniformLocation(program, "extent")
             mode = glGetUniformLocation(program, "world")
             glEnableVertexAttribArray(0)
             glEnableVertexAttribArray(1)
@@ -146,15 +161,59 @@ internal class SceneSurface(context: Context, private val fail: () -> Unit) :
         glDrawArrays(GL_TRIANGLES, 0, count)
     }
 
+    private fun drawImported(data: ByteBuffer) {
+        val color = data.getInt(12)
+        glDepthMask(true)
+        glClearColor((color ushr 16 and 255)/255f, (color ushr 8 and 255)/255f, (color and 255)/255f, 1f)
+        glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        glUniform2f(extent, data.getInt(4).toFloat(), data.getInt(8).toFloat())
+        var offset = 16
+        while (offset < data.limit()) {
+            val count = data.getInt(offset)
+            val flags = data.getInt(offset + 4)
+            val flat = flags and 1 != 0
+            val stride = if (flat) 20 else 16
+            val primitive = data.getInt(offset + 8)
+            glUniform1i(mode, if (flat) 3 else 2)
+            if (!flat) {
+                // D3D row vectors become GLES column vectors with the same memory layout.
+                for (i in 0..15) transform[i] = data.getFloat(offset + 16 + 4*i)
+                glUniformMatrix4fv(matrix, 1, false, transform, 0)
+            }
+            if (flags and 2 != 0) glEnable(GL_DEPTH_TEST) else glDisable(GL_DEPTH_TEST)
+            glDepthMask(flags and 4 != 0)
+            if (flags and 8 != 0) {
+                glEnable(GL_BLEND)
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+            } else glDisable(GL_BLEND)
+            if (flags and 48 != 0) {
+                glEnable(GL_CULL_FACE)
+                glFrontFace(if (flags and 16 != 0) GL_CCW else GL_CW)
+            } else glDisable(GL_CULL_FACE)
+            data.position(offset + 80)
+            glVertexAttribPointer(0, if (flat) 4 else 3, GL_FLOAT, false, stride, data)
+            data.position(offset + 80 + stride - 4)
+            glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, true, stride, data)
+            glDrawArrays(primitive, 0, count)
+            offset += 80 + stride * count
+        }
+    }
+
     override fun onDrawFrame(gl: GL10?) {
         if (failed) return
-        glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         glUseProgram(program)
         synchronized(scene) {
-            draw(0, scene.sky, false)
-            draw(scene.flat * 20, scene.mesh, true)
-            draw(scene.sky * 20, scene.flat - scene.sky, false)
+            if (d3d != null) {
+                if (!d3d.ready) return
+                drawImported(d3d.data)
+            } else {
+                if (scene.mesh == 0) return
+                glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+                draw(0, scene.sky, false)
+                draw(scene.flat * 20, scene.mesh, true)
+                draw(scene.sky * 20, scene.flat - scene.sky, false)
+            }
         }
-        if (glGetError() != GL_NO_ERROR) error()
+        if (glGetError() != GL_NO_ERROR) error() else frames.present()
     }
 }

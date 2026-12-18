@@ -42,14 +42,21 @@ internal class WineChannel(
         flush()
     }
 
-    fun run(guest: File?, digest: String?, process: Process, frame: (ByteArray, Int) -> Unit) {
+    fun run(guest: File?, digest: String?, process: Process, adapter: ByteArray? = null, frame: (ByteArray, Int) -> Unit) {
         active = process
         try {
             if (stopped) return
             val sink = DataOutputStream(process.outputStream.buffered())
             val source = DataInputStream(process.inputStream.buffered())
-            if (libraryRequest != null) sink.sendJson(libraryRequest)
-            else if (guest == null) sink.sendJson("""{"app":"notepad"}""") else {
+            if (libraryRequest != null) {
+                sink.sendJson(libraryRequest)
+                if (adapter != null) {
+                    require(adapter.size in 1024..131072)
+                    sink.writeInt(adapter.size)
+                    sink.write(adapter)
+                    sink.flush()
+                }
+            } else if (guest == null) sink.sendJson("""{"app":"notepad"}""") else {
                 require(digest != null && digest.matches(Regex("[0-9a-f]{64}")))
                 sink.sendJson("""{"app":"file","game":$demo,"demo":$demo,"length":${guest.length()},"sha256":"$digest"}""")
                 guest.inputStream().use { it.copyTo(sink) }

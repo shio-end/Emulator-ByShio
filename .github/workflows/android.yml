@@ -1,7 +1,7 @@
 name: Shio offline APK
 on:
   push:
-    branches: [main, shio-v07]
+    branches: [main, shio-v08]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -77,15 +77,15 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
           apksigner verify "$apk"
-          unzip -t "$apk" assets/runtime/system.zip lib/arm64-v8a/libproot.so lib/arm64-v8a/libloader.so assets/Relay.exe
+          unzip -t "$apk" assets/runtime/system.zip lib/arm64-v8a/libproot.so lib/arm64-v8a/libloader.so assets/Relay.exe assets/runtime/shio9-i686.dll assets/runtime/shio9-x86_64.dll
           aapt dump permissions "$apk" | tee permissions.txt
           ! grep -E 'RUN_COMMAND|INTERNET' permissions.txt
           ls -lh "$apk"
           sha256sum "$apk"
-          cp "$apk" Shio-0.7-arm64.apk
+          cp "$apk" Shio-0.8-arm64.apk
       - uses: actions/upload-artifact@v7
         with:
-          path: Shio-0.7-arm64.apk
+          path: Shio-0.8-arm64.apk
           archive: false
           if-no-files-found: error
   android-smoke:

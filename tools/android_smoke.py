@@ -11,10 +11,10 @@ def adb(*args):
     return subprocess.check_output(['adb', *map(str, args)], timeout=60)
 
 
-def screen():
+def screen(all_apps=False):
     adb('shell', 'uiautomator', 'dump', '/sdcard/shio-test.xml')
     tree = ET.fromstring(adb('exec-out', 'cat', '/sdcard/shio-test.xml'))
-    return [n for n in tree.iter('node') if n.get('package') == 'dev.shio.emulator.smoke']
+    return [n for n in tree.iter('node') if all_apps or n.get('package') == 'dev.shio.emulator.smoke']
 
 
 def find(text):
@@ -103,6 +103,58 @@ def game(gl=False):
     time.sleep(2)
 
 
+def tap_node(node):
+    x,y,r,b = map(int,re.findall(r'\d+',node.get('bounds')))
+    adb('shell','input','tap',(x+r)//2,(y+b)//2)
+    time.sleep(.7)
+
+
+def imported():
+    adb('push','tools/d3d9/SunCatcher-x86_64.exe','/sdcard/Download/SunCatcher.exe')
+    adb('shell','am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+        '-d','file:///sdcard/Download/SunCatcher.exe')
+    scroll_to('Add game  ·  EXE or ZIP')
+    tap('Add game  ·  EXE or ZIP')
+    for _ in range(6):
+        nodes = screen(True)
+        item = next((n for n in nodes if 'SunCatcher' in n.get('text','')),None)
+        if item is not None:
+            tap_node(item)
+            break
+        menu = next((n for n in nodes if n.get('text')=='Downloads'),None)
+        if menu is None:
+            menu = next((n for n in nodes if n.get('content-desc') in
+                         ('Show roots','Open navigation drawer','Show navigation drawer')),None)
+        if menu is not None:
+            tap_node(menu)
+        else:
+            time.sleep(1)
+    else:
+        capture('picker')
+        raise AssertionError([(n.get('text'),n.get('content-desc')) for n in nodes][:40])
+    find('SunCatcher.exe')
+    tap_node(next(n for n in screen() if 'Try GPU' in n.get('text','')))
+    tap_node(next(n for n in screen() if n.get('text','').lower()=='open'))
+    game_status('Shio imported D3D9 frame')
+    time.sleep(2)
+    capture('imported-start')
+    tap('SPACE')
+    tap('→')
+    time.sleep(1)
+    capture('imported-play')
+    readings = [n.get('text') for n in screen() if 'FPS' in n.get('text','')]
+    assert any(re.search(r'[1-9]\d* FPS',s) and 'RAM' in s and 'Battery' in s for s in readings), readings
+    with Image.open('screens/imported-play.png') as shot:
+        pixels = list(shot.convert('RGB').resize((180,320)).getdata())
+        assert sum(r>210 and g>110 and b<100 for r,g,b in pixels)>100
+        assert sum(r<100 and g>205 and b>180 for r,g,b in pixels)>20
+    print('PASS: imported D3D9 game, OpenGL ES and live stats',readings,flush=True)
+    tap('Exit')
+    adb('shell','input','keyevent','KEYCODE_DPAD_RIGHT')
+    adb('shell','input','keyevent','KEYCODE_ENTER')
+    time.sleep(2)
+
+
 def scroll_to(label):
     for _ in range(4):
         if any(n.get('text', '').split() == label.split() for n in screen()):
@@ -118,6 +170,9 @@ try:
     home()
     adb('logcat', '-c')
     game()
+    home()
+    adb('logcat', '-c')
+    imported()
     home()
     adb('logcat', '-c')
     capture('home')

@@ -93,4 +93,9 @@
         <item>Standard  ·  960×540</item>
     </string-array>
     <string name="memory_note">Size applies to imported games. Choose Standard if menus are cut off. Both Night Relay modes use 640×360.</string>
+    <string name="gpu_option">Try GPU · Direct3D 9 to OpenGL ES (experimental). Only simple, untextured games. Leave off for WineD3D.</string>
+    <string name="gpu_failure">GPU mode could not run this game. Open it again with GPU unchecked to use WineD3D.</string>
+    <string name="stats_fps">%1$d FPS</string>
+    <string name="stats_celsius">%1$.1f °C</string>
+    <string name="stats_detail">%1$s    ·    Free RAM %2$.1f GiB    ·    Battery %3$s</string>
 </resources>

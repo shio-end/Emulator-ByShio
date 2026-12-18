@@ -27,3 +27,11 @@ if [ "$arch" = arm64 ]; then
     docker exec -e SHIO_TRACE=1 -e SHIO_ECO=1 "$name" timeout -k 10 190 xvfb-run -a -s "-screen 0 800x480x24 -noreset -nolisten tcp -extension MIT-SHM" \
       python3 -u /src/tools/wine_smoke.py --library32
 fi
+
+# Use the ordinary EXE library entry point, with no game-specific scene protocol.
+archgame=x86_64
+if [ "$arch" = arm64 ]; then archgame=i686; fi
+docker exec "$name" mkdir -p /game
+docker cp "tools/d3d9/SunCatcher-$archgame.exe" "$name:/game/"
+docker exec "$name" timeout -k 10 170 xvfb-run -a -s "-screen 0 800x480x24 -noreset -nolisten tcp -extension MIT-SHM" \
+    python3 -u /src/tools/d3d9/check.py "$archgame"

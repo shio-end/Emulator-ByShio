@@ -10,6 +10,7 @@ import os
 import platform
 import mmap
 import signal
+import re
 import struct
 import subprocess
 import sys
@@ -44,7 +45,7 @@ def respond(stream, data=b'', error=False):
 def load_guest(stream, directory):
     request = message(stream)
     if request == {'app': 'notepad'}:
-        return 'notepad.exe', 'notepad', False, False
+        return 'notepad.exe', 'notepad', False, False, None
     if request.get('app') == 'library':
         path = Path(request['path'])
         ident = request['id']
@@ -55,7 +56,19 @@ def load_guest(stream, directory):
         exe = (base / path).resolve(strict=True)
         if not exe.is_relative_to(base) or not exe.is_file():
             raise ValueError('Missing game')
-        return str(exe), ident, True, False
+        # Only the app-private game copy is mounted. Never replace an existing game DLL.
+        dll = exe.parent / 'd3d9.dll'
+        if dll.is_symlink() and re.fullmatch(r'/tmp/shio-[a-z0-9_]+/shio8-d3d9.dll', os.readlink(dll)):
+            dll.unlink()  # interrupted prior session
+        bridge = None
+        if request.get('gpu') is True:
+            if any(f.name.lower() == 'd3d9.dll' for f in exe.parent.iterdir()):
+                raise ValueError('Game already contains a D3D9 library')
+            size = number(stream)
+            if not 1024 <= size <= 131072:
+                raise ValueError('Adapter length')
+            bridge = read_exact(stream, size)
+        return str(exe), ident, True, False, bridge
     if request.get('app') != 'file':
         raise ValueError('Unsupported launch')
     count = request['length']
@@ -72,7 +85,7 @@ def load_guest(stream, directory):
     with guest.open('rb') as f:
         if f.read(2) != b'MZ' or digest.hexdigest() != request['sha256']:
             raise ValueError('EXE mismatch')
-    return str(guest), digest.hexdigest(), bool(request.get('game')), bool(request.get('demo'))
+    return str(guest), digest.hexdigest(), bool(request.get('game')), bool(request.get('demo')), None
 
 
 class XImage(ct.Structure):
@@ -105,6 +118,42 @@ class RelayScene:
         block[0] = 0
 
     def close(self):
+        self.shared.close()
+
+
+class D3DFrames:
+    """Per-launch adapter for a user-selected game. No registry/prefix edits."""
+    def __init__(self, directory, exe, library, env):
+        self.adapter = directory / 'shio8-d3d9.dll'
+        self.adapter.write_bytes(library)
+        self.alias = exe.parent / 'd3d9.dll'
+        surface = directory / 'draw.map'
+        with surface.open('x+b') as file:
+            file.truncate(16 + 1048576)
+            self.shared = mmap.mmap(file.fileno(), 0)
+        env['SHIO_D3D9_MAP'] = 'Z:' + str(surface).replace('/', chr(92))
+        env['WINEDLLOVERRIDES'] += ';d3d9=n'
+        self.alias.symlink_to(self.adapter)
+        self.deadline = time.monotonic() + 150
+
+    def send(self, stream, delay):
+        state, size = struct.unpack_from('<II', self.shared)
+        if state == 0:
+            if self.deadline and time.monotonic() > self.deadline:
+                raise TimeoutError('No D3D9 frames')
+            respond(stream)
+            return
+        if state != 1 or not 16 <= size <= 1048576:
+            raise ValueError('Unsupported D3D9 command')
+        if self.deadline:
+            print('Shio imported D3D9 frame', file=sys.stderr, flush=True)
+            self.deadline = None
+        respond(stream, memoryview(self.shared)[16:16+size])
+        self.shared[0] = 0
+
+    def close(self):
+        if self.alias.is_symlink() and os.readlink(self.alias) == str(self.adapter):
+            self.alias.unlink()
         self.shared.close()
 
 
@@ -214,7 +263,7 @@ def event(command):
 
 def run(stream):
     with tempfile.TemporaryDirectory(prefix='shio-') as tmp:
-        program, ident, game, demo = load_guest(stream, Path(tmp))
+        program, ident, game, demo, bridge = load_guest(stream, Path(tmp))
         root = Path.home() / '.local/share/shio4' / ident
         root.mkdir(parents=True, exist_ok=True)
         # X11 stays inside Xvfb. No external X listener or remote desktop port.
@@ -232,9 +281,17 @@ def run(stream):
         if os.getenv('SHIO_TRACE') == '1':
             env['WINEDEBUG'] = 'err+all,warn+module'
         scene = RelayScene(Path(tmp)) if gl else None
-        proc = subprocess.Popen([*box, wine, program], cwd=str(Path(program).parent) if program.startswith("/") else tmp, env=env, start_new_session=True,
+        if bridge:
+            scene = D3DFrames(Path(tmp), Path(program), bridge, env)
+        try:
+            proc = subprocess.Popen([*box, wine, program], cwd=str(Path(program).parent) if program.startswith("/") else tmp, env=env, start_new_session=True,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
-        pad = frames = None
+        except BaseException:
+            if scene:
+                scene.close()
+            raise
+        pad = None
+        frames = scene
         try:
             pad = Pad() if game else None
             if game:
@@ -293,8 +350,6 @@ def run(stream):
                     last = digest
                 respond(stream, data)
         finally:
-            if frames:
-                frames.close()
             if pad:
                 pad.close()
             if proc.poll() is None:
@@ -306,6 +361,8 @@ def run(stream):
                     proc.wait()
                 except ProcessLookupError:
                     pass
+            if frames:
+                frames.close()
 
 
 if __name__ == '__main__':

@@ -32,7 +32,8 @@ internal class FrameDecoder(private val size: DesktopSize, lowColor: Boolean) {
  * The worker copies one mutable bitmap into a fixed-size software surface. Unlike
  * an ImageView display list, lockCanvas does not retain the bitmap after posting.
  */
-internal class FrameSurface(context: Context, private val size: DesktopSize, lowColor: Boolean) :
+internal class FrameSurface(context: Context, private val size: DesktopSize, lowColor: Boolean,
+    private val frames: FrameCounter) :
     SurfaceView(context), SurfaceHolder.Callback {
     private val decoder = FrameDecoder(size, lowColor)
     private var ready = false
@@ -66,6 +67,7 @@ internal class FrameSurface(context: Context, private val size: DesktopSize, low
             canvas.drawBitmap(bitmap, null, canvas.clipBounds, null)
         } finally {
             holder.unlockCanvasAndPost(canvas)
+            frames.present()
         }
     }
 

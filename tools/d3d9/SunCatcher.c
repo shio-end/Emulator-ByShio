@@ -1,0 +1,152 @@
+// Standalone Windows game. Uses only Win32 and the standard Direct3D 9 SDK.
+#define COBJMACROS
+#include <windows.h>
+#include <d3d9.h>
+#include <math.h>
+#include <stdio.h>
+#define CMD(f,...) IDirect3DDevice9_##f(dev,__VA_ARGS__)
+#define INK 0xff101130
+#define GOLD 0xffffc540
+#define HOT 0xffff643e
+#define ICE 0xff46ffeb
+typedef struct { float x,y,z; DWORD c; } V;
+typedef struct { float x,y,z,rhw; DWORD c; } Pixel;
+static V mesh[6000];
+static Pixel ui[6000];
+static int vn,pn,lane,target=1,points,lives=3,phase,serial;
+static float tumble,distance=27,player;
+static IDirect3DDevice9 *dev;
+static HWND window;
+static void face(V a,V b,V c,DWORD col) {
+    a.c=b.c=c.c=col;
+    mesh[vn++]=a; mesh[vn++]=b; mesh[vn++]=c;
+}
+static void rect(float x,float y,float w,float h,DWORD col) {
+    Pixel a={x,y,0,1,col},b={x+w,y,0,1,col},c={x+w,y+h,0,1,col},d={x,y+h,0,1,col};
+    ui[pn++]=a; ui[pn++]=b; ui[pn++]=c; ui[pn++]=a; ui[pn++]=c; ui[pn++]=d;
+}
+static void paint(void) {
+    CMD(SetFVF,D3DFVF_XYZRHW|D3DFVF_DIFFUSE);
+    CMD(SetRenderState,D3DRS_ZENABLE,FALSE);
+    CMD(DrawPrimitiveUP,D3DPT_TRIANGLELIST,pn/3,ui,sizeof(Pixel)); pn=0;
+}
+static void sky(void) {
+    for(int i=0;i<75;i++) rect(0,i*4,800,4,INK+(i<<16)+(i/3<<8)+i);
+    for(int i=1;i<=105;i++) rect((i*193)%800,(i*i*51)%255,2,2,0xfff6ccff);
+    for(int i=-88;i<=88;i++) {
+        if(i>30 && i%12<3) continue;
+        float r=sqrtf(88*88-i*i);
+        rect(400-r,141+i,2*r,1,0xffffdb51-((i+88)*161));
+    }
+    paint();
+}
+static void world(void) {
+    for(int i=-2;i<2;i++) {
+        float x=i*2.4f;
+        V a={x,-1,1,0},b={x+2.4f,-1,1,0},c={x+2.4f,-1,60,0},d={x,-1,60,0};
+        face(a,b,c,0xff2e2253); face(a,c,d,0xff2e2253);
+    }
+    for(int i=-2;i<=1;i++) {
+        float x=i*2.4f+1.2f;
+        V a={x,-.99f,1,0},b={x+.04f,-.99f,1,0},c={x+.04f,-.99f,60,0},d={x,-.99f,60,0};
+        face(a,b,c,0xffb288fa); face(a,c,d,0xffb288fa);
+    }
+    for(int i=0;i<25;i++) {
+        float z=1+i*2+fmodf(distance,2);
+        V a={-4.8f,-.98f,z,0},b={4.8f,-.98f,z,0},c={4.8f,-.98f,z+.045f,0},d={-4.8f,-.98f,z+.045f,0};
+        face(a,b,c,0xff745ba7);face(a,c,d,0xff745ba7);
+    }
+    float x=target*2.4f,z=distance;
+    for(int i=0;i<8;i++) {
+        float t=tumble+i*.78539816f,u=t+.78539816f;
+        V a={x+.76f*cosf(t),.22f,z+.76f*sinf(t),0},b={x+.76f*cosf(u),.22f,z+.76f*sinf(u),0};
+        face(a,b,(V){x,1.3f,z,0},i%2?GOLD:0xffffef97);
+        face(b,a,(V){x,-.65f,z,0},i%2?HOT:0xffff9b27);
+    }
+    for(int i=0;i<32;i++) {
+        float t=i*.19634954f, u=t+.19634954f;
+        V a={player+cosf(t),-.46f,5+sinf(t),0},b={player+cosf(u),-.46f,5+sinf(u),0};
+        V c={b.x,-.8f,b.z,0},d={a.x,-.8f,a.z,0};
+        face(a,b,c,ICE); face(a,c,d,0xff00bad5);
+    }
+    CMD(SetFVF,D3DFVF_XYZ|D3DFVF_DIFFUSE);
+    CMD(SetRenderState,D3DRS_ZENABLE,TRUE);
+    CMD(DrawPrimitiveUP,D3DPT_TRIANGLELIST,vn/3,mesh,sizeof(V)); vn=0;
+}
+static void hud(void) {
+    rect(20,19,258,24,INK);
+    for(int i=0;i<10;i++) rect(26+25*i,25,21,12,i<points?GOLD:0xff40396a);
+    for(int i=0;i<3;i++) rect(700+27*i,22,19,19,i<lives?HOT:0xff40396a);
+    if(phase!=1) {
+        DWORD c=phase==3?HOT:phase==4?GOLD:ICE;
+        rect(330,167,140,122,INK); rect(330,167,140,4,c);rect(330,285,140,4,c);
+        if(phase==2) { rect(375,196,16,64,c);rect(409,196,16,64,c); }
+        else for(int i=-30;i<=30;i++) rect(380,228+i,52-abs(i)*1.6f,1,c);
+    }
+    paint();
+}
+static void title(void) {
+    char s[96]; snprintf(s,sizeof(s),"Sun Catcher - %d - lane %d",phase,lane+2);
+    SetWindowTextA(window,s);
+}
+static LRESULT CALLBACK events(HWND h,UINT msg,WPARAM key,LPARAM l) {
+    if(msg==WM_DESTROY) { PostQuitMessage(0); return 0; }
+    if(msg==WM_KEYDOWN && !(l & (1L<<30))) {
+        if(key==VK_ESCAPE) PostQuitMessage(0);
+        if(key==VK_SPACE || key==VK_RETURN) {
+            if(phase==1) phase=2;
+            else if(phase==2) phase=1;
+            else { phase=1; player=lane=points=serial=0; lives=3; target=1; distance=27; }
+        } else if(key==VK_RIGHT && lane<1) lane++;
+        else if(key==VK_LEFT && lane>-1) lane--;
+        title();return 0;
+    }
+    return DefWindowProcA(h,msg,key,l);
+}
+int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show) {
+    (void)prev;(void)args;(void)show;
+    WNDCLASSA wc={0};wc.hInstance=h;wc.lpfnWndProc=events;wc.lpszClassName="SunCatcher";
+    RegisterClassA(&wc);
+    window=CreateWindowA(wc.lpszClassName,"Sun Catcher",WS_POPUP|WS_VISIBLE,0,0,
+        GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),NULL,NULL,h,NULL);
+    IDirect3D9 *api=Direct3DCreate9(D3D_SDK_VERSION);
+    if(!window || !api) return 1;
+    D3DPRESENT_PARAMETERS p={0}; p.Windowed=TRUE;p.hDeviceWindow=window;p.SwapEffect=D3DSWAPEFFECT_DISCARD;
+    p.BackBufferWidth=800;p.BackBufferHeight=480;p.BackBufferFormat=D3DFMT_X8R8G8B8;
+    p.EnableAutoDepthStencil=TRUE;p.AutoDepthStencilFormat=D3DFMT_D16;
+    if(FAILED(IDirect3D9_CreateDevice(api,0,D3DDEVTYPE_HAL,window,D3DCREATE_SOFTWARE_VERTEXPROCESSING,&p,&dev))) return 2;
+    D3DMATRIX view={.m={{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,-1.2f,0,1}}};
+    D3DMATRIX proj={.m={{1,0,0,0},{0,1.6667f,0,0},{0,0,1.01f,1},{0,0,-.51f,0}}};
+    CMD(SetTransform,D3DTS_VIEW,&view); CMD(SetTransform,D3DTS_PROJECTION,&proj);
+    CMD(SetRenderState,D3DRS_LIGHTING,FALSE); CMD(SetRenderState,D3DRS_CULLMODE,D3DCULL_NONE);
+    SetForegroundWindow(window); SetFocus(window);title();
+    DWORD last=GetTickCount();
+    for(;;) {
+        MSG msg;
+        while(PeekMessage(&msg,NULL,0,0,PM_REMOVE)) {
+            if(msg.message==WM_QUIT) goto done;
+            TranslateMessage(&msg);DispatchMessage(&msg);
+        }
+        DWORD now=GetTickCount();
+        if(now-last<33) {Sleep(3);continue;}
+        float dt=fminf(.08f,(now-last)*.001f);last=now;
+        if(phase!=2) tumble+=dt*2;
+        player+=(lane*2.4f-player)*fminf(1,dt*15);
+        if(phase==1) {
+            distance-=dt*(9+points*.65f);
+            if(distance<=5) {
+                if(fabsf(player-target*2.4f)<.95f) points++;else lives--;
+                serial++; target=(int)((serial*17u ^ serial*serial*5u)%3)-1;
+                distance=27;
+                if(points==10 || !lives) {phase=lives?4:3;title();}
+            }
+        }
+        CMD(Clear,0,NULL,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,INK,1,0);
+        if(SUCCEEDED(IDirect3DDevice9_BeginScene(dev))) {
+            sky();world();hud();IDirect3DDevice9_EndScene(dev);
+            if(FAILED(CMD(Present,NULL,NULL,NULL,NULL))) break;
+        }
+    }
+done:
+    IDirect3DDevice9_Release(dev); IDirect3D9_Release(api);return 0;
+}
