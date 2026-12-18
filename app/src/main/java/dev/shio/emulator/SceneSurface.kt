@@ -50,6 +50,9 @@ internal class SceneSurface(context: Context, private val size: DesktopSize,
     private var matrix = 0
     private var extent = 0
     private val transform = FloatArray(16)
+    private val names = IntArray(16)
+    private var textured = 0
+    private var combine = 0
     private var program = 0
     private var mode = 0
     private var failed = false
@@ -97,16 +100,20 @@ internal class SceneSurface(context: Context, private val size: DesktopSize,
                 uniform mat4 mvp;
                 uniform vec2 extent;
                 attribute vec4 color;
+                attribute vec2 uv;
+                varying mediump vec2 coord;
                 uniform int world;
                 varying lowp vec4 tint;
                 void main() {
                     tint = color.bgra;
+                    coord = uv;
                     if (world == 2) {
                         vec4 q = mvp * p;
                         gl_Position = vec4(q.xy, 2.0*q.z-q.w, q.w);
                     } else if (world == 3) {
                         vec2 xy = 2.0*p.xy/extent - 1.0;
                         gl_Position = vec4(xy.x, -xy.y, 2.0*p.z-1.0, 1.0);
+                        if (p.w > 0.0) gl_Position /= p.w;
                     } else if (world == 1) {
                         float z = p.z + 0.20;
                         gl_Position = vec4(0.88*p.x, 1.56444*(p.y-2.9), 1.008*z-1.0, z);
@@ -118,19 +125,31 @@ internal class SceneSurface(context: Context, private val size: DesktopSize,
             val fragment = shader(GL_FRAGMENT_SHADER, """
                 precision mediump float;
                 varying lowp vec4 tint;
-                void main() { gl_FragColor = tint; }
+                varying mediump vec2 coord;
+                uniform sampler2D surface;
+                uniform int textured;
+                uniform lowp vec4 combine;
+                void main() {
+                    if (textured == 0) gl_FragColor = tint;
+                    else gl_FragColor = texture2D(surface, coord) * mix(vec4(1.0), tint, combine);
+                }
             """.trimIndent())
             program = glCreateProgram()
             glAttachShader(program, vertex)
             glAttachShader(program, fragment)
             glBindAttribLocation(program, 0, "p")
             glBindAttribLocation(program, 1, "color")
+            glBindAttribLocation(program, 2, "uv")
             glLinkProgram(program)
             glDeleteShader(vertex)
             glDeleteShader(fragment)
             val ok = IntArray(1)
             glGetProgramiv(program, GL_LINK_STATUS, ok, 0)
             check(ok[0] == GL_TRUE) { glGetProgramInfoLog(program) }
+            // GL names belong to the old context after Android recreates the surface.
+            names.fill(0)
+            textured = glGetUniformLocation(program, "textured")
+            combine = glGetUniformLocation(program, "combine")
             matrix = glGetUniformLocation(program, "mvp")
             extent = glGetUniformLocation(program, "extent")
             mode = glGetUniformLocation(program, "world")
@@ -161,7 +180,34 @@ internal class SceneSurface(context: Context, private val size: DesktopSize,
         glDrawArrays(GL_TRIANGLES, 0, count)
     }
 
-    private fun drawImported(data: ByteBuffer) {
+    private fun bindTexture(scene: D3DFrames, binding: Int) {
+        val slot = (binding and 31) - 1
+        val texture = requireNotNull(scene.textures[slot])
+        val fresh = names[slot] == 0
+        if (fresh) glGenTextures(1, names, slot)
+        glBindTexture(GL_TEXTURE_2D, names[slot])
+        if (fresh || texture.dirty) {
+            texture.pixels.position(0)
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, texture.width, texture.height,
+                0, GL_RGBA, GL_UNSIGNED_BYTE, texture.pixels)
+            texture.dirty = false
+        }
+        // ES 2.0 requires clamp for non-power-of-two textures.
+        val npot = Integer.bitCount(texture.width) != 1 || Integer.bitCount(texture.height) != 1
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, if (npot || binding and 64 != 0) GL_CLAMP_TO_EDGE else GL_REPEAT)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, if (npot || binding and 128 != 0) GL_CLAMP_TO_EDGE else GL_REPEAT)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, if (binding and 256 == 0) GL_NEAREST else GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, if (binding and 512 == 0) GL_NEAREST else GL_LINEAR)
+        val rgb = if (binding and 1024 == 0) 1f else 0f
+        glUniform4f(combine, rgb, rgb, rgb, if (binding and 2048 == 0) 0f else 1f)
+    }
+
+    private fun drawImported(scene: D3DFrames) {
+        val data = scene.data
+        for (i in names.indices) if (names[i] != 0 && scene.textures[i] == null) {
+            glDeleteTextures(1, names, i)
+            names[i] = 0
+        }
         val color = data.getInt(12)
         glDepthMask(true)
         glClearColor((color ushr 16 and 255)/255f, (color ushr 8 and 255)/255f, (color and 255)/255f, 1f)
@@ -172,7 +218,8 @@ internal class SceneSurface(context: Context, private val size: DesktopSize,
             val count = data.getInt(offset)
             val flags = data.getInt(offset + 4)
             val flat = flags and 1 != 0
-            val stride = if (flat) 20 else 16
+            val stride = D3DFrames.stride(flags)
+            val binding = data.getInt(offset + 12)
             val primitive = data.getInt(offset + 8)
             glUniform1i(mode, if (flat) 3 else 2)
             if (!flat) {
@@ -192,8 +239,24 @@ internal class SceneSurface(context: Context, private val size: DesktopSize,
             } else glDisable(GL_CULL_FACE)
             data.position(offset + 80)
             glVertexAttribPointer(0, if (flat) 4 else 3, GL_FLOAT, false, stride, data)
-            data.position(offset + 80 + stride - 4)
-            glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, true, stride, data)
+            if (flags and 128 == 0) {
+                glEnableVertexAttribArray(1)
+                data.position(offset + 80 + if (flat) 16 else 12)
+                glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, true, stride, data)
+            } else {
+                glDisableVertexAttribArray(1)
+                glVertexAttrib4f(1, 1f, 1f, 1f, 1f)
+            }
+            if (binding != 0) {
+                glEnableVertexAttribArray(2)
+                data.position(offset + 80 + stride - 8)
+                glVertexAttribPointer(2, 2, GL_FLOAT, false, stride, data)
+                bindTexture(scene, binding)
+                glUniform1i(textured, 1)
+            } else {
+                glDisableVertexAttribArray(2)
+                glUniform1i(textured, 0)
+            }
             glDrawArrays(primitive, 0, count)
             offset += 80 + stride * count
         }
@@ -205,7 +268,7 @@ internal class SceneSurface(context: Context, private val size: DesktopSize,
         synchronized(scene) {
             if (d3d != null) {
                 if (!d3d.ready) return
-                drawImported(d3d.data)
+                drawImported(d3d)
             } else {
                 if (scene.mesh == 0) return
                 glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)

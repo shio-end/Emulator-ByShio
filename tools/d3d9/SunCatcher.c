@@ -40,21 +40,49 @@ static void sky(void) {
     }
     paint();
 }
-static void world(void) {
-    for(int i=-2;i<2;i++) {
-        float x=i*2.4f;
-        V a={x,-1,1,0},b={x+2.4f,-1,1,0},c={x+2.4f,-1,60,0},d={x,-1,60,0};
-        face(a,b,c,0xff2e2253); face(a,c,d,0xff2e2253);
+// A tiled runway on the ground plane, using ordinary D3D9 managed textures.
+static IDirect3DTexture9 *road;
+static BOOL makeRoad(void) {
+    if(FAILED(CMD(CreateTexture,128,128,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&road,NULL)))
+        return FALSE;
+    D3DLOCKED_RECT lock;
+    if(FAILED(IDirect3DTexture9_LockRect(road,0,&lock,NULL,0))) return FALSE;
+    for(int y=0;y<128;y++) {
+        DWORD *row=(DWORD*)((BYTE*)lock.pBits+y*lock.Pitch);
+        for(int x=0;x<128;x++) {
+            int a=abs(x-64), groove=(y+a/2)%128;
+            DWORD col=0xff211d48+((a+8)/8)*0x010105;
+            if(a>=56 || y<3) col=0xff171334;
+            if(a==55 || y==3) col=0xff6a528f;
+            if(a>=58 && a<=61 && y>10 && y<98) col=0xffff419d;
+            if(a<39 && ((groove>74 && groove<87) || (groove>93 && groove<99)))
+                col=groove<87?0xffff428d:0xffa646a0;
+            if(a>44 && a<50 && y%16<5) col=0xffffac71;
+            row[x]=col;
+        }
     }
+    if(FAILED(IDirect3DTexture9_UnlockRect(road,0))) return FALSE;
+    CMD(SetSamplerState,0,D3DSAMP_ADDRESSU,D3DTADDRESS_WRAP);
+    CMD(SetSamplerState,0,D3DSAMP_ADDRESSV,D3DTADDRESS_WRAP);
+    CMD(SetSamplerState,0,D3DSAMP_MAGFILTER,D3DTEXF_LINEAR);
+    CMD(SetSamplerState,0,D3DSAMP_MINFILTER,D3DTEXF_LINEAR);
+    return TRUE;
+}
+static void world(void) {
+    typedef struct { float x,y,z,u,v; } Tile;
+    float v=distance*.25f;
+    Tile floor[]={{-4.8f,-1,1,0,v-.25f},{4.8f,-1,1,3,v-.25f},
+                  {4.8f,-1,60,3,v-15},{-4.8f,-1,60,0,v-15}};
+    const WORD ix[]={0,1,2,0,2,3};
+    CMD(SetRenderState,D3DRS_ZENABLE,TRUE);
+    CMD(SetFVF,D3DFVF_XYZ|D3DFVF_TEX1);
+    CMD(SetTexture,0,(IDirect3DBaseTexture9*)road);
+    CMD(DrawIndexedPrimitiveUP,D3DPT_TRIANGLELIST,0,4,2,ix,D3DFMT_INDEX16,floor,sizeof(Tile));
+    CMD(SetTexture,0,NULL);
     for(int i=-2;i<=1;i++) {
         float x=i*2.4f+1.2f;
         V a={x,-.99f,1,0},b={x+.04f,-.99f,1,0},c={x+.04f,-.99f,60,0},d={x,-.99f,60,0};
         face(a,b,c,0xffb288fa); face(a,c,d,0xffb288fa);
-    }
-    for(int i=0;i<25;i++) {
-        float z=1+i*2+fmodf(distance,2);
-        V a={-4.8f,-.98f,z,0},b={4.8f,-.98f,z,0},c={4.8f,-.98f,z+.045f,0},d={-4.8f,-.98f,z+.045f,0};
-        face(a,b,c,0xff745ba7);face(a,c,d,0xff745ba7);
     }
     float x=target*2.4f,z=distance;
     for(int i=0;i<8;i++) {
@@ -115,6 +143,7 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show) {
     p.BackBufferWidth=800;p.BackBufferHeight=480;p.BackBufferFormat=D3DFMT_X8R8G8B8;
     p.EnableAutoDepthStencil=TRUE;p.AutoDepthStencilFormat=D3DFMT_D16;
     if(FAILED(IDirect3D9_CreateDevice(api,0,D3DDEVTYPE_HAL,window,D3DCREATE_SOFTWARE_VERTEXPROCESSING,&p,&dev))) return 2;
+    if(!makeRoad()) return 3;
     D3DMATRIX view={.m={{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,-1.2f,0,1}}};
     D3DMATRIX proj={.m={{1,0,0,0},{0,1.6667f,0,0},{0,0,1.01f,1},{0,0,-.51f,0}}};
     CMD(SetTransform,D3DTS_VIEW,&view); CMD(SetTransform,D3DTS_PROJECTION,&proj);
@@ -148,5 +177,6 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show) {
         }
     }
 done:
+    IDirect3DTexture9_Release(road);
     IDirect3DDevice9_Release(dev); IDirect3D9_Release(api);return 0;
 }

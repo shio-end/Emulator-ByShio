@@ -1,4 +1,4 @@
-// Shio D3D9 subset for a private Wine session. Only colored, untextured geometry.
+// Shio D3D9 subset for a private Wine session. Vertex colors and one texture stage.
 // Never execute guest-supplied shaders. Android validates the stream independently.
 #define COBJMACROS
 #include <windows.h>
@@ -8,8 +8,8 @@
 
 #define CAPACITY (1024u*1024u)
 typedef struct { volatile LONG ready; DWORD size; DWORD reserved[2]; BYTE data[CAPACITY]; } Link;
-typedef struct { DWORD magic,width,height,color; } Frame;
-typedef struct { DWORD count,flags,mode,reserved; D3DMATRIX matrix; } Batch;
+typedef struct { DWORD magic,width,height,color,live; } Frame;
+typedef struct { DWORD count,flags,mode,binding; D3DMATRIX matrix; } Batch;
 static Link *link;
 static IDirect3D9Vtbl api;
 static IDirect3DDevice9Vtbl device;
@@ -51,6 +51,7 @@ static ULONG WINAPI add(IDirect3D9 *d) { return InterlockedIncrement(&refs); }
 static ULONG WINAPI release(IDirect3D9 *d) { return InterlockedDecrement(&refs); }
 static ULONG WINAPI dadd(IDirect3DDevice9 *d) { return InterlockedIncrement(&devices); }
 static ULONG WINAPI drelease(IDirect3DDevice9 *d) { return InterlockedDecrement(&devices); }
+#include "textures.h"
 static UINT WINAPI adapters(IDirect3D9 *d) { return 1; }
 static HRESULT WINAPI display(IDirect3D9 *d,UINT adapter,D3DDISPLAYMODE *out) {
     if(adapter || !out) return D3DERR_INVALIDCALL;
@@ -63,7 +64,14 @@ static HRESULT WINAPI caps(IDirect3D9 *d,UINT adapter,D3DDEVTYPE type,D3DCAPS9 *
     out->DeviceType=type;
     out->DevCaps=D3DDEVCAPS_DRAWPRIMTLVERTEX|D3DDEVCAPS_HWTRANSFORMANDLIGHT;
     out->MaxPrimitiveCount=16000; out->MaxVertexIndex=47999;
-    out->MaxStreams=1; out->MaxStreamStride=20;
+    out->MaxStreams=1; out->MaxStreamStride=28;
+    out->MaxTextureWidth=out->MaxTextureHeight=MAX_EDGE;
+    out->MaxSimultaneousTextures=out->MaxTextureBlendStages=1;
+    out->TextureCaps=D3DPTEXTURECAPS_ALPHA;
+    out->TextureFilterCaps=D3DPTFILTERCAPS_MINFPOINT|D3DPTFILTERCAPS_MAGFPOINT|
+                           D3DPTFILTERCAPS_MINFLINEAR|D3DPTFILTERCAPS_MAGFLINEAR;
+    out->TextureAddressCaps=D3DPTADDRESSCAPS_WRAP|D3DPTADDRESSCAPS_CLAMP;
+    out->TextureOpCaps=D3DTEXOPCAPS_MODULATE|D3DTEXOPCAPS_SELECTARG1;
     out->PresentationIntervals=D3DPRESENT_INTERVAL_IMMEDIATE;
     return S_OK;
 }
@@ -78,7 +86,9 @@ static HRESULT WINAPI reset(IDirect3DDevice9 *d,D3DPRESENT_PARAMETERS *p) {
     height=p->BackBufferHeight?p->BackBufferHeight:(DWORD)rc.bottom;
     if(!width || !height || width>8192 || height>8192) return D3DERR_INVALIDCALL;
     flags=4|32|(p->EnableAutoDepthStencil?2:0);
-    fvf=used=batches=0;
+    texture(d,0,NULL);
+    fvf=used=batches=sampled=sampler=0;
+    for(int i=0;i<SLOTS;i++) if(pool[i]) pool[i]->dirty=TRUE;
     world=view=projection=identity;
     return S_OK;
 }
@@ -93,8 +103,9 @@ static HRESULT WINAPI create(IDirect3D9 *d,UINT adapter,D3DDEVTYPE type,HWND hwn
 }
 static HRESULT WINAPI ok(IDirect3DDevice9 *d) { return S_OK; }
 static HRESULT WINAPI setfvf(IDirect3DDevice9 *d,DWORD value) {
-    if(value!=(D3DFVF_XYZ|D3DFVF_DIFFUSE) && value!=(D3DFVF_XYZRHW|D3DFVF_DIFFUSE))
-        unsupported();
+    DWORD layout=value&~(D3DFVF_DIFFUSE|D3DFVF_TEX1);
+    if((layout!=D3DFVF_XYZ && layout!=D3DFVF_XYZRHW) ||
+       !(value&(D3DFVF_DIFFUSE|D3DFVF_TEX1))) unsupported();
     fvf=value; return S_OK;
 }
 static HRESULT WINAPI transform(IDirect3DDevice9 *d,D3DTRANSFORMSTATETYPE state,const D3DMATRIX *m) {
@@ -121,18 +132,23 @@ static HRESULT WINAPI render(IDirect3DDevice9 *d,D3DRENDERSTATETYPE state,DWORD 
 }
 static HRESULT WINAPI stage(IDirect3DDevice9 *d,DWORD index,D3DTEXTURESTAGESTATETYPE state,DWORD val) {
     if(val==D3DTOP_DISABLE && (state==D3DTSS_COLOROP || state==D3DTSS_ALPHAOP)) return S_OK;
-    if(!index && ((state==D3DTSS_COLOROP && val==D3DTOP_SELECTARG1) ||
-        (state==D3DTSS_COLORARG1 && val==D3DTA_DIFFUSE))) return S_OK;
+    if(index) return D3DERR_INVALIDCALL;
+    if(state==D3DTSS_COLOROP && (val==D3DTOP_SELECTARG1 || val==D3DTOP_MODULATE)) {
+        sampler=(sampler&~1024u)|(val==D3DTOP_SELECTARG1?1024:0); return S_OK;
+    }
+    if(state==D3DTSS_ALPHAOP && (val==D3DTOP_SELECTARG1 || val==D3DTOP_MODULATE)) {
+        sampler=(sampler&~2048u)|(val==D3DTOP_MODULATE?2048:0); return S_OK;
+    }
+    if((state==D3DTSS_COLORARG1 || state==D3DTSS_ALPHAARG1) && val==D3DTA_TEXTURE) return S_OK;
+    if((state==D3DTSS_COLORARG2 || state==D3DTSS_ALPHAARG2) &&
+       (val==D3DTA_DIFFUSE || val==D3DTA_CURRENT)) return S_OK;
+    if(state==D3DTSS_COLORARG1 && val==D3DTA_DIFFUSE && !bound) return S_OK;
     return D3DERR_INVALIDCALL;
-}
-static HRESULT WINAPI texture(IDirect3DDevice9 *d,DWORD index,IDirect3DBaseTexture9 *tex) {
-    if(tex) unsupported();
-    return S_OK;
 }
 static void start(void) {
     if(used) return;
     while(InterlockedCompareExchange(&link->ready,0,0)!=0) Sleep(4);
-    Frame header={0x38474853,width,height,0xff000000};
+    Frame header={0x39474853,width,height,0xff000000,0};
     memcpy(link->data,&header,sizeof(header));
     used=sizeof(header); batches=0;
 }
@@ -143,21 +159,55 @@ static HRESULT WINAPI clear(IDirect3DDevice9 *d,DWORD count,const D3DRECT *rect,
     if(mask&D3DCLEAR_TARGET) memcpy(link->data+12,&color,4);
     return S_OK;
 }
-static HRESULT WINAPI draw(IDirect3DDevice9 *d,D3DPRIMITIVETYPE mode,UINT count,const void *v,UINT stride) {
+static HRESULT emit(D3DPRIMITIVETYPE mode,UINT count,const void *v,UINT stride,
+                    const BYTE *indices,UINT indexSize,UINT base,UINT range) {
     if(!v || !count || !fvf) return D3DERR_INVALIDCALL;
     BOOL flat=(fvf&D3DFVF_XYZRHW)!=0;
-    if(mode<4 || mode>6 || stride!=(flat?20u:16u) || count>16000) unsupported();
+    BOOL uv=(fvf&D3DFVF_TEX1)!=0;
+    BOOL color=(fvf&D3DFVF_DIFFUSE)!=0;
+    UINT step=(flat?16:12)+(color?4:0)+(uv?8:0);
+    if(mode<4 || mode>6 || stride!=step || count>16000 || (bound && !uv)) unsupported();
     UINT n=mode==D3DPT_TRIANGLELIST?3*count:count+2;
+    if(bound && bound->locked) return D3DERR_INVALIDCALL;
+    UINT extra=bound && bound->dirty ? 8+bound->desc.Width*bound->desc.Height*4 : 0;
     start();
-    if(++batches>512 || used+sizeof(Batch)+stride*n>CAPACITY) unsupported();
-    Batch batch={n,flags|(flat?1:0),mode,0,flat?identity:multiply(multiply(world,view),projection)};
+    if(++batches>512 || used+sizeof(Batch)+extra+stride*n>CAPACITY) unsupported();
+    DWORD format=flags|(flat?1:0)|(uv?64:0)|(color?0:128);
+    DWORD binding=bound?(bound->slot|sampler|(extra?32:0)):0;
+    Batch batch={n,format,mode,binding,flat?identity:multiply(multiply(world,view),projection)};
     memcpy(link->data+used,&batch,sizeof(batch)); used+=sizeof(batch);
-    memcpy(link->data+used,v,n*stride); used+=n*stride;
+    if(bound) {
+        sampled|=bit(bound);
+        if(extra) upload(bound);
+    }
+    if(!indices) {
+        memcpy(link->data+used,v,n*stride); used+=n*stride;
+    } else {
+        for(UINT i=0;i<n;i++) {
+            DWORD idx=0;
+            memcpy(&idx,indices+i*indexSize,indexSize);
+            if(idx<base || idx-base>=range || idx>=48000) unsupported();
+            memcpy(link->data+used,(const BYTE*)v+idx*stride,stride); used+=stride;
+        }
+    }
     return S_OK;
+}
+static HRESULT WINAPI draw(IDirect3DDevice9 *d,D3DPRIMITIVETYPE mode,UINT count,const void *v,UINT stride) {
+    return emit(mode,count,v,stride,NULL,0,0,0);
+}
+static HRESULT WINAPI indexed(IDirect3DDevice9 *d,D3DPRIMITIVETYPE mode,UINT base,UINT range,
+        UINT count,const void *indices,D3DFORMAT fmt,const void *v,UINT stride) {
+    if(!indices || !range || base>=48000 || range>48000-base ||
+       (fmt!=D3DFMT_INDEX16 && fmt!=D3DFMT_INDEX32)) return D3DERR_INVALIDCALL;
+    return emit(mode,count,v,stride,indices,fmt==D3DFMT_INDEX16?2:4,base,range);
 }
 static HRESULT WINAPI present(IDirect3DDevice9 *d,const RECT *src,const RECT *dst,HWND window,const RGNDATA *dirty) {
     if(src || dst || dirty) return D3DERR_INVALIDCALL;
     start();
+    DWORD live=sampled;
+    for(UINT i=0;i<SLOTS;i++) if(pool[i] && !pool[i]->dirty) live|=1u<<i;
+    memcpy(link->data+16,&live,4);
+    sampled=0;
     link->size=used;
     InterlockedExchange(&link->ready,1);
     used=0; batches=0;
@@ -186,7 +236,8 @@ __declspec(dllexport) IDirect3D9 * WINAPI Direct3DCreate9(UINT sdk) {
         device.TestCooperativeLevel=ok; device.BeginScene=ok; device.EndScene=ok;
         device.Clear=clear; device.Present=present; device.SetRenderState=render;
         device.SetTransform=transform; device.SetFVF=setfvf; device.DrawPrimitiveUP=draw;
-        device.SetTextureStageState=stage; device.SetTexture=texture;
+        device.SetTextureStageState=stage; device.DrawIndexedPrimitiveUP=indexed;
+        initTextures();
     }
     add(&factory); return &factory;
 }

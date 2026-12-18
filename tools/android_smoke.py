@@ -204,6 +204,12 @@ def imported():
     # The striped sun blends to peach when the screenshot is downsampled.
     for stage in ('start','play'):
         with Image.open('screens/imported-' + stage + '.png') as shot:
+            w,h = shot.size
+            road = shot.crop((0, int(h*.53), w, int(h*.61))).convert('RGB')
+            # Pink lane markers exist only in the D3D9 texture, never in vertex colors.
+            pink = sum(r>225 and g<90 and 115<b<180 for r,g,b in road.getdata())
+            assert pink > 600, (stage,pink)
+            print('PASS: textured lane markers', stage, pink, flush=True)
             image = shot.convert('RGB').resize((180,320))
             sun = image.crop((60,112,120,140))
             assert sum(r>220 and g>90 and b<190 for r,g,b in sun.getdata())>200, stage

@@ -93,7 +93,7 @@
         <item>มาตรฐาน  ·  960×540</item>
     </string-array>
     <string name="memory_note">ขนาดจอใช้กับเกมที่นำเข้า หากเมนูเกมขาด ให้เลือกมาตรฐาน ส่วน Night Relay ใช้ 640×360 ทั้งสองโหมด</string>
-    <string name="gpu_option">ลองใช้ GPU · Direct3D 9 ผ่าน OpenGL ES (ทดลอง) เฉพาะเกมเรียบง่ายที่ไม่ใช้พื้นผิวภาพ หากไม่เลือกจะใช้ WineD3D</string>
+    <string name="gpu_option">ลองใช้ GPU · Direct3D 9 ผ่าน OpenGL ES (ทดลอง) รองรับภาพพื้นผิวชั้นเดียวสูงสุด 256×256 หากไม่เลือกจะใช้ WineD3D</string>
     <string name="gpu_failure">โหมด GPU เปิดเกมนี้ไม่ได้ ให้ลองเปิดอีกครั้งโดยไม่เลือก GPU เพื่อใช้ WineD3D</string>
     <string name="stats_fps">%1$d FPS</string>
     <string name="stats_celsius">%1$.1f °C</string>

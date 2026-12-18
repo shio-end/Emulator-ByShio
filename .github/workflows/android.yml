@@ -1,7 +1,7 @@
 name: Shio offline APK
 on:
   push:
-    branches: [main, shio-v08]
+    branches: [main, shio-v09]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -83,10 +83,10 @@ jobs:
           ! grep -E 'RUN_COMMAND|INTERNET' permissions.txt
           ls -lh "$apk"
           sha256sum "$apk"
-          cp "$apk" Shio-0.8-arm64.apk
+          cp "$apk" Shio-0.9-arm64.apk
       - uses: actions/upload-artifact@v7
         with:
-          path: Shio-0.8-arm64.apk
+          path: Shio-0.9-arm64.apk
           archive: false
           if-no-files-found: error
   android-smoke:

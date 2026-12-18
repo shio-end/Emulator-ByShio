@@ -24,7 +24,10 @@ def message(**fields):
     send(json.dumps(fields).encode())
 
 
+uploads = draws = 0
+
 def frame(keys=None):
+    global uploads, draws
     message(**({'type':'poll'} if keys is None else {'type':'pad','keys':keys}))
     n, = struct.unpack('>i', proc.stdout.read(4))
     data = proc.stdout.read(abs(n))
@@ -32,15 +35,32 @@ def frame(keys=None):
         raise RuntimeError(data)
     if n:
         tag, width, height = struct.unpack_from('<III',data)
-        assert tag == 0x38474853 and (width,height) == (800,480)
-        offset = 16
+        assert tag == 0x39474853 and (width,height) == (800,480)
+        assert struct.unpack_from('<I',data,16)[0] == 1
+        offset = 20
         kinds = []
         while offset < n:
             count, flags, primitive, reserved = struct.unpack_from('<4I',data,offset)
-            assert primitive == 4 and count % 3 == reserved == 0
-            kinds.append(flags & 1)
-            offset += 80 + count * (20 if flags & 1 else 16)
-        assert offset == n and kinds == [1,0,1]
+            assert primitive == 4 and count % 3 == 0
+            kinds.append(flags & 193)
+            offset += 80
+            if flags & 64:
+                draws += 1
+                assert count == 6 and reserved & ~32 == 769
+                if reserved & 32:
+                    uploads += 1
+                    assert draws == 1 and struct.unpack_from('<II',data,offset) == (128,128)
+                    offset += 8
+                    assert data[offset:offset+4] == bytes.fromhex('171334ff')
+                    assert data[offset+4*(20*128+4):offset+4*(20*128+5)] == bytes.fromhex('ff419dff')
+                    offset += 128*128*4
+                assert uploads == 1
+                assert struct.unpack_from('<5f',data,offset) == struct.unpack_from('<5f',data,offset+60)
+                offset += count*20
+            else:
+                assert reserved == 0
+                offset += count * (20 if flags & 1 else 16)
+        assert offset == n and kinds == [1,192,0,1]
     return data
 
 
@@ -68,6 +88,8 @@ try:
     time.sleep(.2)
     frame([])
     wait('2 - lane 3')
+    assert uploads == 1 and draws >= 3
+    print('PASS: indexed textured road, one upload across',draws,'frames')
     message(type='stop')
     assert proc.wait(timeout=15) == 0
     assert not (exe.parent/'d3d9.dll').is_symlink()
