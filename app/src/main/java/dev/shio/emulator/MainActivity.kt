@@ -118,7 +118,7 @@ class MainActivity : Activity() {
                 place(ImageView(this@MainActivity).apply { setImageResource(R.drawable.mark) },
                     width = dp(36), height = dp(36))
                 label("  Shio", 25, bold = true, weight = 1f)
-                label("0.6.1   ALPHA", 12, mint, bold = true)
+                label("0.7   ALPHA", 12, mint, bold = true)
             }
             group(20, color = "#232039").apply {
                 group(horizontal = true).apply {
@@ -128,10 +128,30 @@ class MainActivity : Activity() {
                 }
                 autoLine = label("", 15, mint, 4, true)
                 label(getString(R.string.detail), 15, "#D3CFE9", 6)
-                action(R.string.relay, true) {
+                action(R.string.relay_gl, true) {
+                    startActivity(Intent(this@MainActivity, WineActivity::class.java)
+                        .putExtra("demo", true).putExtra("gl", true).putExtra("name", "Night Relay"))
+                }
+                action(R.string.relay) {
                     startActivity(Intent(this@MainActivity, WineActivity::class.java)
                         .putExtra("demo", true).putExtra("name", "Night Relay"))
                 }
+                val prefs = getSharedPreferences("games", MODE_PRIVATE)
+                val modes = resources.getStringArray(R.array.memory_modes)
+                val memory = action(R.string.memory_title) {}
+                fun selected() = GameMemory.read(prefs.getString(GameMemory.KEY, null)).ordinal
+                fun updateMemory() { memory.text = getString(R.string.memory_choice, modes[selected()]) }
+                updateMemory()
+                memory.setOnClickListener {
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(R.string.memory_title)
+                        .setSingleChoiceItems(modes, selected()) { dialog, which ->
+                            prefs.edit().putString(GameMemory.KEY, GameMemory.entries[which].name).apply()
+                            updateMemory()
+                            dialog.dismiss()
+                        }.setNegativeButton(android.R.string.cancel, null).show()
+                }
+                label(getString(R.string.memory_note), 13, dim, 8)
                 addGame = action(R.string.add_game) {
                     try {
                         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)

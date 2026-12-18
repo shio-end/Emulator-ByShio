@@ -83,4 +83,14 @@
     <string name="game_remove">Delete the game copy, Wine settings and local saves? The original file is kept.</string>
     <string name="game_file">Select the game executable</string>
     <string name="game_risk">Only play games you trust. Game files can access or modify data inside Shio. DirectX 9 is experimental.</string>
+    <string name="relay_gl">Play Night Relay  ·  OpenGL ES</string>
+    <string name="gl_error">OpenGL ES failed. Try the DirectX 9 button.</string>
+    <string name="memory_title">Game memory</string>
+    <string name="memory_choice">Game memory  ·  %1$s</string>
+    <string-array name="memory_modes">
+        <item>Automatic</item>
+        <item>Low memory  ·  800×480</item>
+        <item>Standard  ·  960×540</item>
+    </string-array>
+    <string name="memory_note">Size applies to imported games. Choose Standard if menus are cut off. Both Night Relay modes use 640×360.</string>
 </resources>

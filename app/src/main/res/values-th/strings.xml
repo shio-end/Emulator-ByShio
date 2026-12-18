@@ -83,4 +83,14 @@
     <string name="game_remove">ลบสำเนาเกม การตั้งค่า Wine และเซฟใน Shio หรือไม่ ไฟล์ต้นฉบับยังอยู่</string>
     <string name="game_file">เลือกไฟล์เริ่มเกม</string>
     <string name="game_risk">เล่นเฉพาะเกมที่เชื่อถือได้ ไฟล์เกมอาจอ่านหรือแก้ไขข้อมูลภายใน Shio ได้ การรองรับ DirectX 9 ยังอยู่ในขั้นทดลอง</string>
+    <string name="relay_gl">เล่น Night Relay  ·  OpenGL ES</string>
+    <string name="gl_error">เปิด OpenGL ES ไม่สำเร็จ ลองปุ่ม DirectX 9</string>
+    <string name="memory_title">การใช้แรมขณะเล่นเกม</string>
+    <string name="memory_choice">แรมเกม  ·  %1$s</string>
+    <string-array name="memory_modes">
+        <item>อัตโนมัติ</item>
+        <item>แรมต่ำ  ·  800×480</item>
+        <item>มาตรฐาน  ·  960×540</item>
+    </string-array>
+    <string name="memory_note">ขนาดจอใช้กับเกมที่นำเข้า หากเมนูเกมขาด ให้เลือกมาตรฐาน ส่วน Night Relay ใช้ 640×360 ทั้งสองโหมด</string>
 </resources>

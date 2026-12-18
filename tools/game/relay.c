@@ -22,6 +22,26 @@ static Flat overlay[30000];
 static int nv,nf;
 static IDirect3DDevice9 *device;
 static HWND window;
+
+// Optional renderer for the bundled game. One outstanding scene, no backlog.
+// Layout shared with desktop.py. The reader acknowledges only after copying.
+typedef struct {
+    volatile LONG ready, interval;
+    uint32_t skyCount, flatCount, meshCount;
+    unsigned char payload[sizeof(mesh)+sizeof(overlay)];
+} Scene;
+static Scene *scene;
+static int open_scene(void) {
+    HANDLE file=CreateFileA("relay.map",GENERIC_READ|GENERIC_WRITE,
+        FILE_SHARE_READ|FILE_SHARE_WRITE,NULL,OPEN_EXISTING,0,NULL);
+    if(file==INVALID_HANDLE_VALUE) return 0;
+    HANDLE mapping=CreateFileMappingA(file,NULL,PAGE_READWRITE,0,sizeof(Scene),NULL);
+    CloseHandle(file);
+    if(!mapping) return 0;
+    scene=MapViewOfFile(mapping,FILE_MAP_ALL_ACCESS,0,0,sizeof(Scene));
+    CloseHandle(mapping);
+    return scene!=NULL;
+}
 static int state,lane,score,energy,lives,passed,best;
 static float travel,xpos,shield,clock_s,flash;
 enum {READY, RACING, PAUSED, OVER, WON};
@@ -73,6 +93,7 @@ static void center(int y,const char *s,int size,Color col) {
     text(320-((int)strlen(s)*6-1)*size/2,y,s,size,col);
 }
 static void flat_pass(void) {
+    if(scene) return;
     DEV(SetRenderState,D3DRS_ZENABLE,FALSE);
     DEV(SetFVF,D3DFVF_XYZRHW|D3DFVF_DIFFUSE);
     DEV(DrawPrimitiveUP,D3DPT_TRIANGLELIST,nf/3,overlay,sizeof(Flat));
@@ -135,6 +156,7 @@ static void world(void) {
         tri((Point){x+.64f*s,y,4.69f},(Point){x+.28f*s,y,4.69f},
             (Point){x+.46f*s,y-.03f,4.08f+.11f*sinf(clock_s*23)},0x23c0ee);
     }
+    if(scene) return;
     DEV(SetRenderState,D3DRS_ZENABLE,TRUE);
     DEV(SetFVF,D3DFVF_XYZ|D3DFVF_DIFFUSE);
     DEV(DrawPrimitiveUP,D3DPT_TRIANGLELIST,nv/3,mesh,sizeof(Vertex));
@@ -165,7 +187,7 @@ static void hud(void) {
 }
 static void title(void) {
     char s[96];
-    snprintf(s,sizeof(s),"Night Relay - D3D9 - %s - lane %d",state==RACING?"Running":state==READY?"Ready":
+    snprintf(s,sizeof(s),"Night Relay - %s - %s - lane %d",scene?"GLES":"D3D9",state==RACING?"Running":state==READY?"Ready":
         state==PAUSED?"Paused":state==WON?"Finish":"Over",lane+2);
     SetWindowTextA(window,s);
 }
@@ -206,26 +228,33 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show) {
     (void)prev; (void)args; (void)show;
     WNDCLASSA wc={0}; wc.lpfnWndProc=events; wc.hInstance=h; wc.lpszClassName="ShioRelay";
     RegisterClassA(&wc);
-    int compact=GetSystemMetrics(SM_CXSCREEN)==WIDTH;
-    window=CreateWindowA(wc.lpszClassName,"Night Relay",WS_POPUP|WS_VISIBLE,0,0,compact?WIDTH:960,compact?HEIGHT:540,NULL,NULL,h,NULL);
-    IDirect3D9 *d=Direct3DCreate9(D3D_SDK_VERSION);
-    if(!d || !window) return 2;
-    D3DPRESENT_PARAMETERS pp={0};
-    pp.Windowed=TRUE; pp.hDeviceWindow=window; pp.SwapEffect=D3DSWAPEFFECT_DISCARD;
-    pp.BackBufferWidth=WIDTH; pp.BackBufferHeight=HEIGHT; pp.BackBufferFormat=D3DFMT_X8R8G8B8;
-    pp.EnableAutoDepthStencil=TRUE; pp.AutoDepthStencilFormat=D3DFMT_D16;
-    pp.PresentationInterval=D3DPRESENT_INTERVAL_IMMEDIATE;
-    if(FAILED(IDirect3D9_CreateDevice(d,0,D3DDEVTYPE_HAL,window,D3DCREATE_SOFTWARE_VERTEXPROCESSING,&pp,&device))) return 3;
-    D3DMATRIX projection={0},view={0},worldmat={0};
-    projection._11=.88f; projection._22=1.56444f; projection._33=1.004f;
-    projection._34=1; projection._43=-.50f; projection._32=.20f;
-    view._11=view._22=view._33=view._44=1; view._42=-2.9f;
-    worldmat._11=worldmat._22=worldmat._33=worldmat._44=1;
-    DEV(SetTransform,D3DTS_PROJECTION,&projection); DEV(SetTransform,D3DTS_VIEW,&view);
-    DEV(SetTransform,D3DTS_WORLD,&worldmat); DEV(SetRenderState,D3DRS_LIGHTING,FALSE);
-    DEV(SetRenderState,D3DRS_CULLMODE,D3DCULL_NONE);
-    DEV(SetTextureStageState,0,D3DTSS_COLOROP,D3DTOP_SELECTARG1);
-    DEV(SetTextureStageState,0,D3DTSS_COLORARG1,D3DTA_DIFFUSE);
+    int width=GetSystemMetrics(SM_CXSCREEN);
+    if(width>960) width=960;
+    window=CreateWindowA(wc.lpszClassName,"Night Relay",WS_POPUP|WS_VISIBLE,0,0,width,width*9/16,NULL,NULL,h,NULL);
+    if(!window) return 2;
+    IDirect3D9 *d=NULL;
+    if(GetEnvironmentVariableA("SHIO_RELAY_GL",NULL,0)) {
+        if(!open_scene()) return 4;
+    } else {
+        d=Direct3DCreate9(D3D_SDK_VERSION);
+        if(!d) return 2;
+        D3DPRESENT_PARAMETERS pp={0};
+        pp.Windowed=TRUE; pp.hDeviceWindow=window; pp.SwapEffect=D3DSWAPEFFECT_DISCARD;
+        pp.BackBufferWidth=WIDTH; pp.BackBufferHeight=HEIGHT; pp.BackBufferFormat=D3DFMT_X8R8G8B8;
+        pp.EnableAutoDepthStencil=TRUE; pp.AutoDepthStencilFormat=D3DFMT_D16;
+        pp.PresentationInterval=D3DPRESENT_INTERVAL_IMMEDIATE;
+        if(FAILED(IDirect3D9_CreateDevice(d,0,D3DDEVTYPE_HAL,window,D3DCREATE_SOFTWARE_VERTEXPROCESSING,&pp,&device))) return 3;
+        D3DMATRIX projection={0},view={0},worldmat={0};
+        projection._11=.88f; projection._22=1.56444f; projection._33=1.004f;
+        projection._34=1; projection._43=-.50f; projection._32=.20f;
+        view._11=view._22=view._33=view._44=1; view._42=-2.9f;
+        worldmat._11=worldmat._22=worldmat._33=worldmat._44=1;
+        DEV(SetTransform,D3DTS_PROJECTION,&projection); DEV(SetTransform,D3DTS_VIEW,&view);
+        DEV(SetTransform,D3DTS_WORLD,&worldmat); DEV(SetRenderState,D3DRS_LIGHTING,FALSE);
+        DEV(SetRenderState,D3DRS_CULLMODE,D3DCULL_NONE);
+        DEV(SetTextureStageState,0,D3DTSS_COLOROP,D3DTOP_SELECTARG1);
+        DEV(SetTextureStageState,0,D3DTSS_COLORARG1,D3DTA_DIFFUSE);
+    }
     SetForegroundWindow(window); SetFocus(window);
     DWORD interval=GetEnvironmentVariableA("SHIO_ECO",NULL,0)?50:33;
     DWORD last=GetTickCount(); int first=1;
@@ -236,12 +265,29 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show) {
             TranslateMessage(&msg); DispatchMessage(&msg);
         }
         DWORD now=GetTickCount();
+        if(scene) {
+            if(InterlockedCompareExchange(&scene->ready,0,0)) {
+                MsgWaitForMultipleObjects(0,NULL,FALSE,8,QS_ALLINPUT);
+                continue;
+            }
+            LONG ms=scene->interval;
+            if(ms>=16 && ms<=150) interval=(DWORD)ms;
+        }
         DWORD target=state==PAUSED?200:interval;
         if(now-last<target) {
             MsgWaitForMultipleObjects(0,NULL,FALSE,target-(now-last),QS_ALLINPUT);
             continue;
         }
         update(fminf(.08f,(now-last)/1000.f)); last=now;
+        if(scene) {
+            nf=nv=0; sky(); scene->skyCount=nf; world(); hud();
+            scene->flatCount=nf; scene->meshCount=nv;
+            memcpy(scene->payload,overlay,nf*sizeof(Flat));
+            memcpy(scene->payload+nf*sizeof(Flat),mesh,nv*sizeof(Vertex));
+            InterlockedExchange(&scene->ready,1);
+            if(first) { title(); first=0; }
+            continue;
+        }
         DEV(Clear,0,NULL,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,RGBX(DARK),1,0);
         if(SUCCEEDED(IDirect3DDevice9_BeginScene(device))) {
             sky(); world(); hud(); IDirect3DDevice9_EndScene(device);
@@ -249,5 +295,6 @@ int WINAPI WinMain(HINSTANCE h,HINSTANCE prev,LPSTR args,int show) {
         }
     }
 finish:
+    if(scene) { UnmapViewOfFile(scene); return 0; }
     IDirect3DDevice9_Release(device); IDirect3D9_Release(d); return 0;
 }

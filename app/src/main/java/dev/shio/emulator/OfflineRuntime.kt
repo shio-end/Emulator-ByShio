@@ -102,7 +102,7 @@ internal object OfflineRuntime {
         return root
     }
 
-    fun start(context: Context, root: File, game: File?, size: DesktopSize, eco: Boolean): Process {
+    fun start(context: Context, root: File, game: File?, size: DesktopSize, eco: Boolean, relayGl: Boolean): Process {
         val lib = File(context.applicationInfo.nativeLibraryDir)
         val home = File(context.noBackupFilesDir, "wine-home").apply { mkdirs() }
         val shm = File(root, "tmp/shm").apply { mkdirs() }
@@ -117,6 +117,7 @@ internal object OfflineRuntime {
             "-b", "${home.path}:/root", *mount, "-w", "/root", "/usr/bin/env", "-i",
             "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "TMPDIR=/tmp",
             "USER=root", "TZ=UTC", "WINELOADERNOEXEC=1", "MALLOC_ARENA_MAX=2",
+            *if (relayGl) arrayOf("SHIO_RELAY_GL=1") else emptyArray(),
             *if (eco) arrayOf("SHIO_ECO=1") else emptyArray(),
             if (context.packageName.endsWith(".smoke")) "SHIO_TRACE=1" else "SHIO_TRACE=0", "PYTHONDONTWRITEBYTECODE=1",
             "/usr/bin/xvfb-run", "-a", "-s", "-screen 0 ${size.w}x${size.h}x24 -noreset -nolisten tcp -extension MIT-SHM",

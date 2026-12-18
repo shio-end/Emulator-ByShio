@@ -36,13 +36,14 @@ def measure(host, exe):
             raise RuntimeError(process.stdout.read(-n))
         return process.stdout.read(n)
 
+    backend = 'GLES' if os.getenv('SHIO_RELAY_GL') == '1' else 'D3D9'
     game = exe.read_bytes()
     send(dict(app='file', game=True, demo=True, length=len(game),
               sha256=hashlib.sha256(game).hexdigest()), game)
     try:
         for _ in range(400):
             frame()
-            if subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', 'D3D9 - Ready'],
+            if subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', backend + ' - Ready'],
                               capture_output=True).returncode == 0:
                 break
             time.sleep(.25)
@@ -53,7 +54,7 @@ def measure(host, exe):
         time.sleep(.12)
         frame(type='pad', keys=[])
         time.sleep(.3)
-        subprocess.run(['xdotool', 'search', '--name', 'D3D9 - Running'],
+        subprocess.run(['xdotool', 'search', '--name', backend + ' - Running'],
                        stdout=subprocess.DEVNULL, check=True)
         latency, sizes, rss, pss = [], [], [], []
         cpu = bridge.cpu_times()
@@ -95,7 +96,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--host', type=Path, default=assets/'runtime/desktop.py')
     parser.add_argument('--exe', type=Path, default=assets/'Relay.exe')
-    parser.add_argument('--size', choices=['640x360', '960x540'], default='640x360')
+    parser.add_argument('--size', choices=['640x360', '800x480', '960x540'], default='640x360')
     args = parser.parse_args()
     # PR_SET_CHILD_SUBREAPER keeps daemonized Wine services in the measured tree.
     if ctypes.CDLL(None).prctl(36, 1, 0, 0, 0):

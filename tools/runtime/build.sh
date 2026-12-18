@@ -22,6 +22,8 @@ docker exec "$name" timeout -k 10 320 xvfb-run -a -s "-screen 0 960x540x24 -nore
 if [ "$arch" = arm64 ]; then
     docker exec "$name" mkdir -p '/game/Night Relay'
     docker cp tools/game/Relay32.exe "$name:/game/Night Relay/Relay32.exe"
-    docker exec -e SHIO_TRACE=1 "$name" timeout -k 10 190 xvfb-run -a -s "-screen 0 960x540x24 -noreset -nolisten tcp -extension MIT-SHM" \
+    docker exec "$name" timeout -k 10 190 xvfb-run -a -s "-screen 0 640x360x24 -noreset -nolisten tcp -extension MIT-SHM" \
+      python3 -u /src/tools/wine_smoke.py --scene
+    docker exec -e SHIO_TRACE=1 -e SHIO_ECO=1 "$name" timeout -k 10 190 xvfb-run -a -s "-screen 0 800x480x24 -noreset -nolisten tcp -extension MIT-SHM" \
       python3 -u /src/tools/wine_smoke.py --library32
 fi

@@ -7,9 +7,9 @@ import android.graphics.PixelFormat
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 
-/** Only these two sizes may cross the pipe, even if the guest sends a bad header. */
+/** Only these sizes may cross the pipe, even if the guest sends a bad header. */
 internal enum class DesktopSize(val w: Int, val h: Int) {
-    RELAY(640, 360), NORMAL(960, 540)
+    RELAY(640, 360), COMPACT(800, 480), NORMAL(960, 540)
 }
 
 internal class FrameDecoder(private val size: DesktopSize, lowColor: Boolean) {

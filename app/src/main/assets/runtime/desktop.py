@@ -8,6 +8,7 @@ import io
 import json
 import os
 import platform
+import mmap
 import signal
 import struct
 import subprocess
@@ -82,6 +83,31 @@ class XImage(ct.Structure):
         (n, ct.c_ulong) for n in ('red', 'green', 'blue')]
 
 
+class RelayScene:
+    """Single-producer buffer for the bundled Windows binary only."""
+    def __init__(self, directory):
+        with (directory / 'relay.map').open('x+b') as f:
+            f.truncate(20 + 30000 * 20 + 16000 * 16)
+            self.shared = mmap.mmap(f.fileno(), 0)
+
+    def send(self, stream, delay):
+        block = self.shared
+        struct.pack_into('<I', block, 4, delay)
+        if not block[0]:
+            respond(stream)
+            return
+        sky, flat, mesh = struct.unpack_from('<III', block, 8)
+        if not (0 < sky <= flat <= 30000 and 0 < mesh <= 16000 and
+                sky % 3 == flat % 3 == mesh % 3 == 0):
+            raise ValueError('Scene size')
+        end = 20 + flat * 20 + mesh * 16
+        respond(stream, memoryview(block)[8:end])
+        block[0] = 0
+
+    def close(self):
+        self.shared.close()
+
+
 class GameFrames:
     """Read the Xvfb BGRX surface directly, without RGB repacking or a second display."""
     def __init__(self, pad):
@@ -91,7 +117,7 @@ class GameFrames:
         self.root = ct.c_ulong(x.XDefaultRootWindow(display))
         self.w = x.XDisplayWidth(display, 0)
         self.h = x.XDisplayHeight(display, 0)
-        if (self.w, self.h) not in ((640, 360), (960, 540)):
+        if (self.w, self.h) not in ((640, 360), (800, 480), (960, 540)):
             raise ValueError('Display size')
         self.jpeg = j = ct.CDLL('libturbojpeg.so.0')
         j.tjInitCompress.restype = ct.c_void_p
@@ -103,7 +129,7 @@ class GameFrames:
             raise RuntimeError('JPEG init')
         self.last = None
 
-    def send(self, stream):
+    def send(self, stream, delay):
         image = self.x.XGetImage(self.display, self.root, 0, 0, self.w, self.h, ct.c_ulong(-1), 2)
         if not image:
             raise RuntimeError('XGetImage')
@@ -122,7 +148,7 @@ class GameFrames:
             size = ct.c_ulong(self.capacity)
             # TJPF_BGRX, TJSAMP_420, TJFLAG_NOREALLOC. No pointer survives XDestroyImage.
             if self.jpeg.tjCompress2(self.encoder, pixels, self.w, frame.stride, self.h, 3,
-                                     ct.byref(dest), ct.byref(size), 2, 85, 1024):
+                                     ct.byref(dest), ct.byref(size), 2, 70 if delay >= 66 else 85, 1024):
                 raise RuntimeError('JPEG encoding')
             self.last = digest
         finally:
@@ -198,23 +224,28 @@ def run(stream):
                    WINEDLLOVERRIDES='mscoree,mshtml=', BOX64_NOBANNER='1',
                    BOX64_LD_LIBRARY_PATH='/usr/x86_64-linux-gnu/lib',
                    LIBGL_ALWAYS_SOFTWARE='1')
+        gl = demo and game and env.get('SHIO_RELAY_GL') == '1'
+        if not gl:
+            env.pop('SHIO_RELAY_GL', None)
         if game:
             env.update(GALLIUM_DRIVER='llvmpipe', LP_NUM_THREADS='2', MESA_SHADER_CACHE_DISABLE='true')
         if os.getenv('SHIO_TRACE') == '1':
             env['WINEDEBUG'] = 'err+all,warn+module'
+        scene = RelayScene(Path(tmp)) if gl else None
         proc = subprocess.Popen([*box, wine, program], cwd=str(Path(program).parent) if program.startswith("/") else tmp, env=env, start_new_session=True,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         pad = frames = None
         try:
             pad = Pad() if game else None
             if game:
-                frames = GameFrames(pad)
+                frames = scene or GameFrames(pad)
             else:
                 from PIL import ImageGrab
             last = None
             checking = ident == "notepad" or demo
             check_at = 0
             previous_title = None
+            delay = 50 if env.get("SHIO_ECO") else 33
             while True:
                 command = message(stream)
                 if command['type'] == 'stop':
@@ -225,7 +256,7 @@ def run(stream):
                 trace_demo = demo and os.getenv('SHIO_TRACE') == '1'
                 if (checking or trace_demo) and time.monotonic() >= check_at:
                     check_at = time.monotonic() + .7
-                    title = '^Night Relay - D3D9' if demo else 'Notepad'
+                    title = '^Night Relay - ' + ('GLES' if gl else 'D3D9') if demo else 'Notepad'
                     win = subprocess.run(['xdotool', 'search', '--onlyvisible', '--name', title],
                                          capture_output=True, timeout=5)
                     if win.returncode == 0 and win.stdout.strip():
@@ -240,6 +271,8 @@ def run(stream):
                             if previous_title != current:
                                 print(current[:96], file=sys.stderr, flush=True)
                                 previous_title = current
+                if game and command['type'] == 'poll' and command.get('delay') in (33, 50, 66, 100):
+                    delay = int(command['delay'])
                 if pad and command['type'] == 'pad':
                     pad.set_keys(command['keys'])
                 else:
@@ -248,7 +281,7 @@ def run(stream):
                     if checking:
                         respond(stream)
                     else:
-                        frames.send(stream)
+                        frames.send(stream, delay)
                     continue
                 image = ImageGrab.grab(xdisplay=os.environ['DISPLAY'])
                 digest = hashlib.blake2s(image.tobytes()).digest()

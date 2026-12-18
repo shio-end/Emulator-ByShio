@@ -17,8 +17,20 @@ class WineActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var channel: WineChannel? = null
     private lateinit var progress: ProgressBar
-    private lateinit var screen: FrameSurface
-    private val size get() = if (demo) DesktopSize.RELAY else DesktopSize.NORMAL
+    private lateinit var screen: View
+    private var glScreen: SceneSurface? = null
+    private var hasFrame = false
+    private var size = DesktopSize.NORMAL
+    private val useGl by lazy { demo && intent.getBooleanExtra("gl", false) }
+    private var performance: GamePerformance? = null
+    private val sampler = object : Runnable {
+        override fun run() {
+            val policy = performance ?: return
+            val current = channel ?: return
+            current.setPacing(policy.sample(DeviceProbe.health(this@WineActivity)))
+            window.decorView.postDelayed(this, 5000L)
+        }
+    }
     private lateinit var starting: TextView
     private val demo by lazy { intent.getBooleanExtra("demo", false) }
     private val gameId by lazy { intent.getStringExtra("gameId") }
@@ -66,11 +78,21 @@ class WineActivity : Activity() {
         val entry = intent.getStringExtra("entry")
         val request = gameId?.let { JSONObject().put("app", "library").put("id", it)
             .put("path", entry).toString() }
-        val eco = game && DeviceProbe.device(this).auto(DeviceProbe.health(this)) == Mode.ECO
-        val delay = if (eco) 50L else 33L
+        val memory = GameMemory.read(getSharedPreferences("games", MODE_PRIVATE).getString(GameMemory.KEY, null))
+        val health = DeviceProbe.health(this)
+        val compact = game && memory.compact(DeviceProbe.device(this), health)
+        val eco = game && (compact || health.pressure)
+        size = when {
+            demo -> DesktopSize.RELAY
+            compact -> DesktopSize.COMPACT
+            else -> DesktopSize.NORMAL
+        }
+        performance = if (game) GamePerformance(eco) else null
+        val delay = performance?.sample(health) ?: 33L
         val connection = WineChannel(demo, request, delay)
         channel = connection
         desktop(eco)
+        if (game) window.decorView.postDelayed(sampler, 5000L)
         worker.execute {
             var temp: File? = null
             var result = R.string.wine_error
@@ -107,12 +129,17 @@ class WineActivity : Activity() {
                     starting.setText(R.string.connecting)
                 }
                 var first = true
-                connection.run(temp, hash, OfflineRuntime.start(this, root, gameDir, size, eco)) { bytes, length ->
+                connection.run(temp, hash, OfflineRuntime.start(this, root, gameDir, size, eco, useGl)) { bytes, length ->
                     if (channel === connection) {
-                        screen.show(bytes, length)
+                        glScreen?.show(bytes, length) ?: (screen as FrameSurface).show(bytes, length)
                         if (first) {
                             first = false
-                            runOnUiThread { if (channel === connection) starting.visibility = View.GONE }
+                            runOnUiThread {
+                                if (channel === connection) {
+                                    hasFrame = true
+                                    starting.visibility = View.GONE
+                                }
+                            }
                         }
                     }
                 }
@@ -159,9 +186,12 @@ class WineActivity : Activity() {
             orientation = LinearLayout.VERTICAL
         }
         val panel = FrameLayout(this)
-        screen = FrameSurface(this, size, eco).apply {
-            contentDescription = "Wine"
-        }
+        screen = if (useGl) {
+            SceneSurface(this) {
+                if (!isDestroyed && !isFinishing) stop(getString(R.string.gl_error))
+            }.also { glScreen = it }
+        } else FrameSurface(this, size, eco)
+        screen.contentDescription = "Wine"
         val gestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
@@ -203,7 +233,7 @@ class WineActivity : Activity() {
     }
 
     private fun pointer(e: MotionEvent, kind: String): Boolean {
-        if (!screen.hasFrame || screen.width <= 0 || screen.height <= 0) return false
+        if (!hasFrame || screen.width <= 0 || screen.height <= 0) return false
         val x = e.x * size.w / screen.width
         val y = e.y * size.h / screen.height
         if (x < 0 || x >= size.w || y < 0 || y >= size.h) return false
@@ -231,11 +261,16 @@ class WineActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        glScreen?.onResume()
         channel?.visible(true)
+        window.decorView.removeCallbacks(sampler)
+        if (performance != null) window.decorView.postDelayed(sampler, 5000L)
     }
 
     override fun onStop() {
+        window.decorView.removeCallbacks(sampler)
         channel?.visible(false)
+        glScreen?.onPause()
         super.onStop()
     }
 
@@ -257,6 +292,7 @@ class WineActivity : Activity() {
     }
 
     override fun onDestroy() {
+        window.decorView.removeCallbacks(sampler)
         channel?.close()
         channel = null
         worker.shutdownNow()

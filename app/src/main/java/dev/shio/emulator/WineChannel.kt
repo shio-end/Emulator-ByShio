@@ -8,8 +8,13 @@ import java.util.concurrent.ArrayBlockingQueue
 internal class WineChannel(
     private val demo: Boolean = false,
     private val libraryRequest: String? = null,
-    private val gameDelay: Long = 33
+    gameDelay: Long = 33
 ) : Closeable {
+    @Volatile private var interval = gameDelay
+    fun setPacing(ms: Long) {
+        require(ms == 33L || ms == 50L || ms == 66L || ms == 100L)
+        interval = ms
+    }
     private val game = demo || libraryRequest != null
     private val events = ArrayBlockingQueue<String>(32)
     @Volatile private var active: Process? = null
@@ -60,8 +65,10 @@ internal class WineChannel(
                     else events.take()
                 if (stopped) break
                 if (event != null) unchanged = 0
-                next = System.nanoTime() + (if (unchanged >= 12) 120L else gameDelay) * 1_000_000L
-                sink.sendJson(event ?: POLL)
+                val delay = interval
+                next = System.nanoTime() + (if (unchanged >= 12) 120L else delay) * 1_000_000L
+                sink.sendJson(if (game && (event == null || event == POLL))
+                    """{"type":"poll","delay":$delay}""" else event ?: POLL)
                 val n = source.readInt()
                 if (n in -512..-1) {
                     val reason = ByteArray(-n).also { source.readFully(it) }.decodeToString()

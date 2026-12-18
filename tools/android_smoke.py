@@ -56,8 +56,9 @@ def game_status(title):
     raise RuntimeError('No game state ' + title)
 
 
-def game():
-    tap('Play Night Relay  ·  DirectX 9')
+def game(gl=False):
+    backend = 'GLES' if gl else 'D3D9'
+    tap('Play Night Relay  ·  ' + ('OpenGL ES' if gl else 'DirectX 9'))
     find('SPACE')
     buttons = {}
     for node in screen():
@@ -68,17 +69,17 @@ def game():
         adb('shell', 'input', 'tap', *buttons[key])
         time.sleep(.35)
 
-    game_status('D3D9 - Ready - lane 2')
+    game_status(backend + ' - Ready - lane 2')
     time.sleep(1)
-    capture('relay-start')
+    capture(backend + '-relay-start')
     # Hide the surface and return via Back without restarting the game.
     adb('shell', 'am', 'start', '-W', '-a', 'android.settings.SETTINGS')
     time.sleep(1)
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
     find('SPACE')
     time.sleep(1)
-    capture('relay-resumed')
-    for name in ('relay-start', 'relay-resumed'):
+    capture(backend + '-relay-resumed')
+    for name in (backend + '-relay-start', backend + '-relay-resumed'):
         with Image.open('screens/' + name + '.png') as shot:
             pixels = shot.convert('RGB').resize((180, 320))
             # Pink neon rails distinguish the scene from the Android controls.
@@ -86,27 +87,41 @@ def game():
     print('PASS: rendered game before and after backgrounding', flush=True)
     press('SPACE')
     press('▶')
-    game_status('D3D9 - Running - lane 3')
+    game_status(backend + ' - Running - lane 3')
     press('SPACE')
-    capture('relay-play')
+    capture(backend + '-relay-play')
     press('Enter')
-    game_status('D3D9 - Paused - lane 3')
+    game_status(backend + ' - Paused - lane 3')
     time.sleep(1)
-    capture('relay-pause')
-    print('PASS: Direct3D game with touch controls', flush=True)
+    capture(backend + '-relay-pause')
+    if gl:
+        game_status('Relay GL renderer')
+    print('PASS:', backend, 'game with touch controls', flush=True)
     press('Exit')
     adb('shell', 'input', 'keyevent', 'KEYCODE_DPAD_RIGHT')
     adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
     time.sleep(2)
 
 
+def scroll_to(label):
+    for _ in range(4):
+        if any(n.get('text', '').split() == label.split() for n in screen()):
+            return
+        adb('shell', 'input', 'swipe', 530, 1420, 530, 710, 400)
+        time.sleep(.6)
+    raise AssertionError(label)
+
+
 home()
 try:
+    game(gl=True)
+    home()
+    adb('logcat', '-c')
     game()
     home()
     adb('logcat', '-c')
-    find('Calc.exe  ·  Integer calculator')
     capture('home')
+    scroll_to('Calc.exe  ·  Integer calculator')
     tap('Calc.exe  ·  Integer calculator')
     tap('×')
     find('36')
@@ -125,6 +140,7 @@ try:
     find('9')
     capture('notes')
     home()
+    scroll_to('Open Wine Notepad')
     tap('Open Wine Notepad')
     find('Keyboard')
     for attempt in range(120):
