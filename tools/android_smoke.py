@@ -115,23 +115,28 @@ def imported():
         '-d','file:///sdcard/Download/SunCatcher.exe')
     scroll_to('Add game  ·  EXE or ZIP')
     tap('Add game  ·  EXE or ZIP')
-    for _ in range(6):
+    # DocumentsUI may expose the grid underneath its navigation drawer.
+    # Wait for the Shio dialog before considering a tap successful.
+    for attempt in range(12):
         nodes = screen(True)
+        if any(n.get('package') == 'dev.shio.emulator.smoke' and
+               'Try GPU' in n.get('text','') for n in nodes):
+            break
         item = next((n for n in nodes if 'SunCatcher' in n.get('text','')),None)
         if item is not None:
             tap_node(item)
-            break
+            time.sleep(1)
+            continue
         menu = next((n for n in nodes if n.get('text')=='Downloads'),None)
         if menu is None:
             menu = next((n for n in nodes if n.get('content-desc') in
                          ('Show roots','Open navigation drawer','Show navigation drawer')),None)
         if menu is not None:
             tap_node(menu)
-        else:
-            time.sleep(1)
+        time.sleep(1)
     else:
         capture('picker')
-        raise AssertionError([(n.get('text'),n.get('content-desc')) for n in nodes][:40])
+        raise AssertionError([(n.get('text'),n.get('content-desc'),n.get('bounds')) for n in nodes][:45])
     find('SunCatcher.exe')
     tap_node(next(n for n in screen() if 'Try GPU' in n.get('text','')))
     tap_node(next(n for n in screen() if n.get('text','').lower()=='open'))
