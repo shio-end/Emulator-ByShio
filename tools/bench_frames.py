@@ -131,7 +131,7 @@ if __name__ == '__main__':
     assets = Path(__file__).resolve().parents[1] / 'app/src/main/assets'
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--host', type=Path, default=assets/'runtime/desktop.py')
-    parser.add_argument('--exe', type=Path, default=assets/'Relay.exe')
+    parser.add_argument('--exe', type=Path, help='Trusted build of Relay, or Sun Catcher with --sun')
     parser.add_argument('--size', choices=['640x360', '800x480', '960x540'], default='640x360')
     parser.add_argument('--sun', choices=['wine', 'gl'], help='Imported Sun Catcher, requires proot')
     parser.add_argument('--polls', type=int, default=120,
@@ -148,9 +148,9 @@ if __name__ == '__main__':
             os.environ['DISPLAY'] = ':' + str(int(display.stdout.readline()))
             if args.sun:
                 with tempfile.TemporaryDirectory(prefix='sun-') as tmp:
-                    shutil.copyfile(Path(__file__).parent/'d3d9/SunCatcher-x86_64.exe', Path(tmp)/'sun.exe')
+                    shutil.copyfile(args.exe or Path(__file__).parent/'d3d9/SunCatcher-x86_64.exe', Path(tmp)/'sun.exe')
                     measure(args.host, args.exe, tmp, args.sun == 'gl', args.polls)
             else:
-                measure(args.host, args.exe, polls=args.polls)
+                measure(args.host, args.exe or assets/'Relay.exe', polls=args.polls)
         finally:
             display.terminate()

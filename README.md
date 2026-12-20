@@ -1,20 +1,20 @@
-# Shio 0.9 Alpha · ทดลองเล่นเกม Windows บน Android
+# Shio 1.0 Alpha · ทดลองเล่นเกม Windows บน Android
 
-[ดาวน์โหลดจาก GitHub Actions](https://github.com/shio-end/Emulator-ByShio/actions/workflows/android.yml) เข้าสู่ระบบ GitHub แล้วเลือกบิลด์ที่ผ่านจาก main ในหัวข้อ Artifacts แตะ **Shio-0.9-arm64.apk** สำหรับ Android 8 ขึ้นไปที่รองรับ ARM64 เช่น Xiaomi Pad 7 Pro และ POCO M6 Pro รุ่น 4G หรือ 5G
+[ดาวน์โหลดจาก GitHub Actions](https://github.com/shio-end/Emulator-ByShio/actions/workflows/android.yml) เข้าสู่ระบบ GitHub แล้วเลือกบิลด์ที่ผ่านจาก main ในหัวข้อ Artifacts แตะ **Shio-1.0-arm64.apk** สำหรับ Android 8 ขึ้นไปที่รองรับ ARM64 เช่น Xiaomi Pad 7 Pro และ POCO M6 Pro รุ่น 4G หรือ 5G
 
-## ลอง GPU กับเกม Windows ที่นำเข้าในรุ่น 0.9
+## ลอง GPU กับเกม Windows ที่นำเข้าในรุ่น 1.0
 
 1. ติดตั้ง Shio บน Android ARM64 และเผื่อพื้นที่ว่างอย่างน้อย 3 GB หากอัปเดตทับไม่ได้ ให้สำรองเซฟก่อนถอนการติดตั้ง
 2. ดาวน์โหลด [**Sun Catcher แบบ ZIP**](https://github.com/shio-end/Emulator-ByShio/raw/refs/heads/main/tools/d3d9/SunCatcher.zip) สำหรับทดสอบรุ่น 64 บิต เลือก ZIP ใน Shio ได้โดยไม่ต้องแตกไฟล์ หากต้องการไฟล์ EXE โดยตรง มีทั้ง [Windows 64 บิต](https://github.com/shio-end/Emulator-ByShio/raw/refs/heads/main/tools/d3d9/SunCatcher-x86_64.exe) หรือ [Windows 32 บิต](https://github.com/shio-end/Emulator-ByShio/raw/refs/heads/main/tools/d3d9/SunCatcher-i686.exe) ไฟล์เกมแยกจาก APK ใช้ Direct3D 9 มาตรฐาน [ดูซอร์สเกม](tools/d3d9/SunCatcher.c)
-3. แตะ **เพิ่มเกม · EXE หรือ ZIP** แล้วเลือกไฟล์เกมที่ดาวน์โหลดใหม่ หากมี Sun Catcher จากรุ่นก่อนในคลัง ให้เพิ่มไฟล์ใหม่เพื่อทดสอบลายถนน เมื่อหน้าต่างยืนยันปรากฏ ให้เลือก **ลองใช้ GPU** และแตะ **เปิด** ครั้งแรกอาจใช้เวลาหลายนาที
+3. แตะ **เพิ่มเกม · EXE หรือ ZIP** แล้วเลือกไฟล์เกมที่ดาวน์โหลดใหม่ หากมี Sun Catcher รุ่นเก่าในคลัง ให้เพิ่มไฟล์ใหม่เพื่อทดสอบบัฟเฟอร์ ภาพเกมทั้งสองรุ่นตั้งใจให้เหมือนกัน เมื่อหน้าต่างยืนยันปรากฏ ให้เลือก **ลองใช้ GPU** และแตะ **เปิด** ครั้งแรกอาจใช้เวลาหลายนาที
 4. เมื่อเห็นลายลูกศรสีชมพูบนถนน กด **SPACE** เพื่อเริ่ม ใช้ **← →** เลื่อนวงแหวนไปรับผลึกทอง เก็บให้ครบ 10 ชิ้นก่อนพลาด 3 ครั้ง **SPACE** หรือ **Enter** ใช้พัก เล่นต่อ และเริ่มรอบใหม่
 5. หากเกมเปิดไม่ได้หรือภาพไม่ถูกต้อง กด **ออก** แล้วเปิดเกมจากคลังโดยไม่เลือก GPU เพื่อใช้ WineD3D ไม่ต้องนำเข้าใหม่
 
-**สิ่งที่เพิ่มในรุ่น 0.9** โหมด GPU รองรับภาพพื้นผิวหนึ่งชั้นและการวาดสามเหลี่ยมด้วยดัชนี 16 หรือ 32 บิตผ่าน DrawIndexedPrimitiveUP แล้ว ตัวแปลงส่งภาพเมื่อใช้ครั้งแรกหรือหลังแก้ไข ระหว่างเล่นจะส่งพิกัดเพื่อใช้ภาพเดิมซ้ำ
+**สิ่งที่เพิ่มในรุ่น 1.0 Alpha** เกม Direct3D 9 ที่ใช้ Vertex Buffer และ Index Buffer แยกกันสามารถส่งข้อมูลผ่าน DrawPrimitive และ DrawIndexedPrimitive ได้แล้ว เมื่อการส่งดัชนีช่วยลดข้อมูล Shio จะให้ OpenGL ES วาดจากดัชนีโดยตรง รองรับไฟล์เกม 32 และ 64 บิต และยังใช้คำสั่ง DrawPrimitiveUP กับ DrawIndexedPrimitiveUP จากรุ่นก่อนได้
 
-**ข้อจำกัด** รองรับเฉพาะ Direct3D 9 บางส่วน พื้นผิวไม่เกิน 256×256 ต่อภาพ เก็บได้พร้อมกัน 16 ช่อง ยังไม่รองรับเชดเดอร์ของเกม ภาพ DXT, mipmap หลายระดับ, vertex/index buffer แบบแยก หรือ DirectX 10–12 เกมส่วนใหญ่ที่ใช้คุณสมบัติเหล่านี้อาจเปิดไม่ได้หรือแสดงภาพผิด โหมด GPU ปิดไว้ตามค่าเริ่มต้นและจะไม่เขียนทับ d3d9.dll ของเกม สำรองเซฟก่อนทดลองและเปิดเฉพาะไฟล์ที่เชื่อถือได้
+**ข้อจำกัด** โหมด GPU รองรับ Direct3D 9 บางส่วน ใช้ข้อมูลจุดยอดหนึ่งสตรีม จำกัดบัฟเฟอร์รวม 8 MiB ต่อโปรเซส และใช้ภาพพื้นผิวหนึ่งชั้นไม่เกิน 256×256 ต่อภาพ ยังไม่รองรับเชดเดอร์ของเกม ภาพ DXT, mipmap หลายระดับ หรือ DirectX 10–12 เกมอาจเปิดไม่ได้หรือแสดงภาพผิด ยังไม่ได้ยืนยันกับเกมเชิงพาณิชย์หรือเครื่อง Xiaomi และ POCO จริง โหมด GPU ปิดไว้ตามค่าเริ่มต้นและจะไม่เขียนทับ d3d9.dll ของเกม สำรองเซฟและเปิดเฉพาะไฟล์ที่เชื่อถือได้
 
-[ภาพจาก Android Emulator และผลวัดแรมรุ่น 0.9](docs/gpu-09.md) · [ไฟล์เกมเดิมสำหรับ Shio 0.8](https://github.com/shio-end/Emulator-ByShio/raw/cce30910520759e5d7fd5164f70465bf8ee34f44/tools/d3d9/SunCatcher.zip)
+[ภาพและผลทดสอบรุ่น 1.0](docs/gpu-10.md) · [ผลรุ่น 0.9](docs/gpu-09.md) · [Sun Catcher สำหรับ Shio 0.9](https://github.com/shio-end/Emulator-ByShio/raw/1956c3095e7c3299fbe31d191eaaa8e4fa511dfa/tools/d3d9/SunCatcher.zip) · [Sun Catcher สำหรับ Shio 0.8](https://github.com/shio-end/Emulator-ByShio/raw/cce30910520759e5d7fd5164f70465bf8ee34f44/tools/d3d9/SunCatcher.zip)
 
 ## อ่านแถบสถานะขณะเล่น
 
@@ -133,7 +133,7 @@ The Windows game can be rebuilt with `CC=x86_64-w64-mingw32-gcc-posix sh tools/g
 
 Build the two Windows adapters and standalone sample EXEs with `sh tools/d3d9/build.sh` using MinGW-w64 GCC 14.2 POSIX for x86_64 and i686. The APK embeds both adapters. The two Sun Catcher executables stay outside the APK. The Android smoke test requests a ZIP through the system file picker. If DocumentsUI stays open, the test reports a warning, seeds a verified copy in the test app and checks library launch separately. Robolectric also supplies a standalone EXE via a document result and checks the copied bytes and GPU prompt.
 
-To test the actual x64 adapter in a private Wine prefix with an X display, build this standalone checker in an empty directory. The program exercises texture formats, slot limits, read-only locks, partial updates, indexed draws and release. Set SHIO_WINE to the path to wine64.
+To test the actual x64 adapter in a private Wine prefix with an X display, build this standalone checker in an empty directory. The program exercises texture formats, slot limits, read-only locks, partial updates, vertex and index buffers, draw offsets, bounds, reset and release. Set SHIO_WINE to the path to wine64.
 
 ```sh
 check_dir=$(mktemp -d)

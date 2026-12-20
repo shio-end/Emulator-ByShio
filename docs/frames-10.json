@@ -1,0 +1,97 @@
+{
+  "gl": [
+    {
+      "changed": 114,
+      "latency_ms": 0.4895040001429152,
+      "bridge_rss_mib": 13.078125,
+      "stack_pss_mib": 202.1953125,
+      "cpu_ms_per_poll": 0.5000000000000001,
+      "mean_bytes": 37420
+    },
+    {
+      "changed": 109,
+      "latency_ms": 0.5566839972743765,
+      "bridge_rss_mib": 13.05078125,
+      "stack_pss_mib": 203.0732421875,
+      "cpu_ms_per_poll": 0.5833333333333333,
+      "mean_bytes": 37420
+    },
+    {
+      "changed": 111,
+      "latency_ms": 0.5263749990263022,
+      "bridge_rss_mib": 13.06640625,
+      "stack_pss_mib": 203.1689453125,
+      "cpu_ms_per_poll": 0.5000000000000001,
+      "mean_bytes": 37420
+    }
+  ],
+  "legacy": [
+    {
+      "changed": 113,
+      "latency_ms": 0.5583659949479625,
+      "bridge_rss_mib": 13.046875,
+      "stack_pss_mib": 203.1748046875,
+      "cpu_ms_per_poll": 0.49999999999999983,
+      "mean_bytes": 47404
+    },
+    {
+      "changed": 110,
+      "latency_ms": 0.5853729999216739,
+      "bridge_rss_mib": 13.0859375,
+      "stack_pss_mib": 203.21484375,
+      "cpu_ms_per_poll": 0.2499999999999999,
+      "mean_bytes": 47404
+    },
+    {
+      "changed": 108,
+      "latency_ms": 0.39387400101986714,
+      "bridge_rss_mib": 13.05859375,
+      "stack_pss_mib": 203.125,
+      "cpu_ms_per_poll": 0.24999999999999992,
+      "mean_bytes": 47404
+    }
+  ],
+  "wine": [
+    {
+      "changed": 106,
+      "latency_ms": 6.875357994431397,
+      "bridge_rss_mib": 14.8671875,
+      "stack_pss_mib": 361.5166015625,
+      "cpu_ms_per_poll": 5.416666666666665,
+      "mean_bytes": 60399.40566037736
+    },
+    {
+      "changed": 110,
+      "latency_ms": 6.77205700048944,
+      "bridge_rss_mib": 14.78515625,
+      "stack_pss_mib": 360.75439453125,
+      "cpu_ms_per_poll": 5.249999999999999,
+      "mean_bytes": 60463.03636363636
+    },
+    {
+      "changed": 101,
+      "latency_ms": 5.839890000061132,
+      "bridge_rss_mib": 14.8671875,
+      "stack_pss_mib": 362.2041015625,
+      "cpu_ms_per_poll": 4.416666666666667,
+      "mean_bytes": 60419.55445544554
+    }
+  ],
+  "sustained_gl": {
+    "changed": 4128,
+    "latency_ms": 0.5082309980934951,
+    "bridge_rss_mib": 13.05859375,
+    "stack_pss_mib": 202.2197265625,
+    "cpu_ms_per_poll": 0.5533333333333332,
+    "mean_bytes": 37732.37209302326,
+    "polls": 4500,
+    "seconds": 189.1626603620025,
+    "restarts": 23,
+    "pss_mib": {
+      "first": 203.1552734375,
+      "last": 202.2197265625,
+      "peak": 203.1552734375,
+      "samples": 225
+    }
+  }
+}
